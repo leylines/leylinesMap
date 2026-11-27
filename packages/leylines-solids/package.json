@@ -1,0 +1,30 @@
+{
+  "name": "leylines-solids",
+  "version": "1.0.0",
+  "description": "solids module for calculating global leylines",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "lib",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leylines/leylines-solids.git"
+  },
+  "author": "Joerg Roth",
+  "license": "Apache-2.0",
+  "bugs": {
+    "url": "https://github.com/leylines/leylines-solids/issues"
+  },
+  "homepage": "https://github.com/leylines/leylines-solids#readme"
+}

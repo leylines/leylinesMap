@@ -4,6 +4,7 @@ import express from "express";
 import pkg from "pg";
 const { Pool } = pkg;
 import * as leylines from "./leylines.js";
+import { createH3Grid } from "./h3Grid.js";
 
 const router = express.Router();
 
@@ -91,6 +92,7 @@ export default function initRoutes({
 
   // 3. Routen-Definitionen (Scannbar & Sauber)
   const routes = [
+    ["get", "/h3/grid", createH3Grid],
     ["get", "/sites/:schema/:table/:image", leylines.createPointLayer],
     [
       "get",

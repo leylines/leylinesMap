@@ -149,7 +149,8 @@ export function createCorridor(
   linewidth,
   colorvalue,
   referencesvalues,
-  packetArray
+  packetArray,
+  { clampToGround = false } = {}
 ) {
   const packet = {
     id: id,
@@ -157,7 +158,9 @@ export function createCorridor(
     description: description,
     corridor: {
       width: linewidth,
-      height: 0,
+      // Cesium selects GroundPrimitive only when height/extrudedHeight are absent.
+      // An explicit height: 0 uses ordinary triangles on the ellipsoid instead.
+      ...(clampToGround ? {} : { height: 0 }),
       material: {
         solidColor: {
           color: { rgba: colorvalue }

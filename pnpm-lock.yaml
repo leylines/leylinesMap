@@ -1215,6 +1215,8 @@ importers:
         specifier: ^5.0.5
         version: 5.1.0(@types/node@26.4.0)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(jsdom@29.0.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@26.4.0)(@typescript/typescript6@6.0.2))(vite@8.3.6(@types/node@26.4.0)(jiti@2.7.0)(sass@1.98.0)(terser@5.51.2)(tsx@4.19.4)(yaml@2.9.1))
 
+  packages/leylines-solids: {}
+
   packages/terriajs:
     dependencies:
       '@babel/core':
@@ -1807,8 +1809,8 @@ importers:
         specifier: catalog:runtime
         version: 2.2.3
       leylines-solids:
-        specifier: https://github.com/leylines/leylines-solids#main
-        version: https://codeload.github.com/leylines/leylines-solids/tar.gz/926b079bb13abf8f2587e29682389588b5690395
+        specifier: workspace:*
+        version: link:../leylines-solids
       morgan:
         specifier: ^1.11.0
         version: 1.11.0(supports-color@8.1.1)
@@ -8167,11 +8169,6 @@ packages:
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
-
-  leylines-solids@https://codeload.github.com/leylines/leylines-solids/tar.gz/926b079bb13abf8f2587e29682389588b5690395:
-    resolution: {gitHosted: true, integrity: sha512-JLIh3qKQkSGLF1ITJ2G3Zs96/juFchVh32il9QXLm2Bmt8TrvL3fcx4lDXCzj2DpqjtD20/lzRkLoxnUfixcKg==, tarball: https://codeload.github.com/leylines/leylines-solids/tar.gz/926b079bb13abf8f2587e29682389588b5690395}
-    version: 1.0.0
-    engines: {node: '>=13.0.0', npm: '>=6.0.0'}
 
   lie@3.3.0:
     resolution: {integrity: sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==}
@@ -18325,8 +18322,6 @@ snapshots:
     dependencies:
       prelude-ls: 1.2.1
       type-check: 0.4.0
-
-  leylines-solids@https://codeload.github.com/leylines/leylines-solids/tar.gz/926b079bb13abf8f2587e29682389588b5690395: {}
 
   lie@3.3.0:
     dependencies:

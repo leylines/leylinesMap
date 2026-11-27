@@ -4,11 +4,12 @@ Brings the core Terria projects together in one place.
 
 ## Packages
 
-| Path                       | Package           | Status                            |
-| -------------------------- | ----------------- | --------------------------------- |
-| `packages/terriajs`        | `terriajs`        | The TerriaJS library.             |
-| `packages/terriajs-server` | `terriajs-server` | The Node.js map server and proxy. |
-| `apps/terriamap`           | `terriajs-map`    | The reference map application.    |
+| Path                       | Package           | Status                                   |
+| -------------------------- | ----------------- | ---------------------------------------- |
+| `packages/terriajs`        | `terriajs`        | The TerriaJS library.                    |
+| `packages/terriajs-server` | `terriajs-server` | The Node.js map server and proxy.        |
+| `packages/leylines-solids` | `leylines-solids` | Leylines models and spherical rotations. |
+| `apps/terriamap`           | `terriajs-map`    | The reference map application.           |
 
 ## Prerequisites
 

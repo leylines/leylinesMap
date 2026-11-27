@@ -50,7 +50,7 @@
     "express": "catalog:runtime",
     "helmet": "^8.2.0",
     "json5": "catalog:runtime",
-    "leylines-solids": "https://github.com/leylines/leylines-solids#main",
+    "leylines-solids": "workspace:*",
     "morgan": "^1.11.0",
     "node-cron": "^4.2.1",
     "pg": "^8.17.2",
