@@ -22,6 +22,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # gulp release bypasses Turbo's dependency graph, so build workspace
+      # dependencies (including design-system dist files and types) first.
+      - name: Build Leylines Map dependencies
+        run: pnpm exec turbo run build --filter="terriajs-map^..."
       - name: Lint Leylines packages
         run: pnpm --filter terriajs-server lint && pnpm --filter terriajs-map lint
       - name: Build Leylines Map
