@@ -5,6 +5,8 @@ import pkg from "pg";
 const { Pool } = pkg;
 import * as leylines from "./leylines.js";
 import { createH3Grid } from "./h3Grid.js";
+import { createGplates } from "./gplates.js";
+import { createGplatesPoints, createGplatesCoastlines } from "./gplatesCzml.js";
 
 const router = express.Router();
 
@@ -92,6 +94,9 @@ export default function initRoutes({
 
   // 3. Routen-Definitionen (Scannbar & Sauber)
   const routes = [
+    ["get", "/gplates", createGplates],
+    ["get", "/gplates/points", createGplatesPoints],
+    ["get", "/gplates/coastlines", createGplatesCoastlines],
     ["get", "/h3/grid", createH3Grid],
     ["get", "/sites/:schema/:table/:image", leylines.createPointLayer],
     [

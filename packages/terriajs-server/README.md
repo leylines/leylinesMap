@@ -72,6 +72,223 @@ To run the server in the foreground, you can do this:
 
 1. Run `pnpm test`
 
+### GPlates reconstruction layers
+
+| Endpoint                           | Output  | Content                                               |
+| ---------------------------------- | ------- | ----------------------------------------------------- |
+| `/api/gplates/points?time=100`     | CZML    | Reconstructed `leylines.poi` points and motion paths. |
+| `/api/gplates/coastlines?time=100` | CZML    | Reconstructed land/coastline polygons; no DB access.  |
+| `/api/gplates?time=100`            | GeoJSON | Backward-compatible point-only endpoint.              |
+
+All three accept `time` and optional `model` (default `ZAHIROVIC2022`).
+`time` is **Ma, millions of years before present**, including decimals.
+Unknown parameters and unsupported model/time combinations return 400 before
+any database or external requests. Model names are case-sensitive:
+
+| Model                                              | Time range (Ma)                                                                |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `ZAHIROVIC2022`                                    | 0–410                                                                          |
+| `CAO2024`                                          | 0–1800                                                                         |
+| `ALFONSO2024`, `CLENNETT2020`                      | 0–170                                                                          |
+| `MULLER2022`, `MERDITH2021`                        | 0–1000                                                                         |
+| `MULLER2019`                                       | 0–250                                                                          |
+| `MULLER2016`                                       | 0–230                                                                          |
+| `MATTHEWS2016_mantle_ref`, `MATTHEWS2016_pmag_ref` | 0–410                                                                          |
+| `SETON2012`                                        | 0–200                                                                          |
+| `GOLONKA`                                          | 0–550                                                                          |
+| `PALEOMAP`                                         | 0–1100                                                                         |
+| `TorsvikCocks2017`                                 | 0–540                                                                          |
+| `RODINIA`                                          | 540–1100; points require `paths=false` because the model does not cover today. |
+
+Ranges follow the [published model descriptions](https://gwsdoc.gplates.org/models).
+Availability and reconstruction details depend on the upstream deployment.
+
+#### CZML points and motion paths
+
+```text
+/api/gplates/points?time=100&model=ZAHIROVIC2022&color=E6E400
+/api/gplates/points?time=500&model=MULLER2022&paths=false
+/api/gplates/coastlines?time=100&model=ZAHIROVIC2022&color=74B3A3
+```
+
+Both CZML endpoints accept `color` as a six-digit RGB hex value without `#`.
+Points default to `E6E400` and use the same white-filled, colored-outline
+vector-point style as `/api/interfaithMary/interfaithmary/sites/E6E400`, via
+the existing `createPoint` helper, with distance scaling and ground clamping.
+Point popups use the existing Leylines feature-info renderer. Original heights
+are not used at reconstructed positions.
+
+For points, `paths=true` is the default; `paths=false` disables paths.
+Paths are static, ground-clamped CZML polylines from **today to the requested
+time**, not Cesium clock animation. Only POIs reconstructed successfully at the
+target time are considered. No path is drawn at time zero. If the assigned
+feature is not valid throughout the full 0..time interval, its point is retained
+but its path is omitted and counted in `skippedPathCount`.
+
+The upstream feature collection supplies the model-specific plate IDs and
+validity periods. Motion-path requests group points by plate, at most 32 seeds
+per GET and three concurrent requests. POI association is checked against the
+present-day endpoint, and the final endpoint against the reconstructed point;
+mismatches fail the request, never silently reassign paths. The old-to-new
+upstream path order is reversed. At most ~101 time samples are used per path,
+with roughly 5 Ma spacing for short intervals and coarser spacing for long ones.
+The exact target time is included. Below 0.1 Ma only source and target are used,
+avoiding the upstream service's `max+0.1` sampling behavior. No age interval is
+extrapolated beyond the requested target.
+
+Stable entity IDs are `gplates-poi-<id>` and `gplates-poi-<id>-path`.
+The document packet includes point counts, `pathCount`, `skippedPathCount`,
+`pathsRequested` and `elapsedMs` (generation time, not browser rendering time).
+Point properties include the source coordinates, `plateId`, `timeMa`, `model`
+and `validTime` (encoded as a CZML array property).
+
+#### CZML coastlines
+
+Coastlines use the existing `createPolygon` helper, not database `createArea`
+queries. GeoJSON Polygon and MultiPolygon parts become separate ground polygons;
+interior rings are preserved as CZML `holes`. GPlates is requested to wrap/split
+at the antimeridian. No extrusion or explicit height is set. Fill alpha is
+204/255 (80% opacity, 20% transparency) with a solid outline; default color is `74B3A3`.
+
+The document packet reports `polygonCount`, `vertexCount`, `timeMa`, `model`
+and `elapsedMs`. Limits are 32 MiB upstream data, 20,000 input features and
+1,000,000 vertices. Unsupported/malformed geometries fail the whole layer.
+
+Representative measurements on 2026-11-30, using the public service,
+`ZAHIROVIC2022`, `time=100`, and 352 input POIs (320 reconstructable):
+
+| Layer                    | Generation time | Uncompressed CZML | Upstream requests |
+| ------------------------ | --------------- | ----------------- | ----------------- |
+| Points, no paths         | 2.1 s           | 0.49 MB           | 1                 |
+| Points and 320 paths     | 8.3 s           | 0.94 MB           | 62                |
+| 1,883 coastline polygons | 4.0 s           | 1.69 MB           | 1                 |
+
+These are individual measurements, not guarantees; network latency, model,
+time and service load affect them. They exclude browser rendering. Motion paths
+are the main latency driver and the first candidate for a self-hosted backend
+if faster interactive updates are needed.
+
+Example catalog items (use matching model/time for both layers):
+
+```json
+[
+  {
+    "type": "czml",
+    "name": "Leylines POIs and paths — 100 Ma",
+    "url": "api/gplates/points?time=100&model=ZAHIROVIC2022&color=E6E400"
+  },
+  {
+    "type": "czml",
+    "name": "Coastlines — 100 Ma",
+    "url": "api/gplates/coastlines?time=100&model=ZAHIROVIC2022"
+  }
+]
+```
+
+#### Backward-compatible GeoJSON points
+
+`GET /api/gplates?time=100` reads present-day points from **`leylines.poi`**,
+reconstructs their tectonic locations through the public
+[GPlates reconstruct-points service](https://gwsdoc.gplates.org/reconstruction/reconstruct-points),
+and returns a GeoJSON `FeatureCollection` (`application/geo+json`).
+
+```text
+/api/gplates?time=0
+/api/gplates?time=0.01
+/api/gplates?time=100
+```
+
+This endpoint accepts `time` and `model`, but no styles or paths. With no model
+parameter, its original output remains unchanged. `time=0.01` means 10,000 years
+before present. The default model is explicitly `ZAHIROVIC2022`, not an implicit
+upstream default that may change later.
+
+Each GeoJSON feature retains its database `id`, `name` and `description`.
+`geometry.coordinates` contains the reconstructed **`[longitude, latitude]`**.
+Properties also include `sourceLongitude`, `sourceLatitude`, `timeMa` and
+`model`. Heights are not reconstructed or copied to the paleo-position.
+This reconstructs geographic locations, **not the existence or age of the
+POIs themselves**. Present-day descriptions still describe the original POIs.
+
+The collection has a `metadata` foreign member:
+
+```json
+{
+  "source": "leylines.poi",
+  "timeMa": 100,
+  "model": "ZAHIROVIC2022",
+  "inputCount": 352,
+  "returnedCount": 320,
+  "invalidSourceCount": 0,
+  "unreconstructedCount": 32
+}
+```
+
+Counts above are an example, not fixed expectations. Invalid present-day
+coordinates and points unavailable at the requested time are omitted and
+counted separately. Requests include `return_null_points` so missing positions
+cannot shift the association between POI IDs and reconstructed points. Invalid
+or mismatched service responses fail the whole request rather than returning
+misidentified or partial features. GPlates currently rounds results to four
+decimal places, including at time zero.
+
+#### Service configuration, limits and tests
+
+**External data transfer:** coordinate lists, time, model and reconstruction
+flags are sent by POST; motion-path GETs also include seed coordinates and plate
+IDs. POI names, database IDs, descriptions and database credentials are never
+sent to the reconstruction service. Default backend: `https://gws.gplates.org`.
+This requires outbound HTTPS and is not an offline service.
+
+For a future self-hosted deployment, set the **server environment variable**:
+
+```sh
+GPLATES_SERVICE_URL=https://gplates.leylines.net/
+```
+
+The base must expose the same `reconstruct/reconstruct_points/`,
+`reconstruct/motion_path/` and `reconstruct/coastlines/` paths. HTTP is also
+allowed for a trusted internal Docker network. Service URLs are operator-only;
+API requests cannot choose a host. Redirects are rejected. No Docker container
+or DNS configuration is created by this change.
+
+The endpoint uses the same private `pgUser`, `pgPass`, `pgHost`, `pgPort` and
+`pgDatabase` settings as the existing Leylines API. Database access is read-only,
+with a 10-second SQL timeout, and the connection is released before contacting
+GPlates. No DB extensions or schema changes are required.
+
+Limits: 5,000 input rows (oversized tables return 422, never silent truncation),
+500 points per sequential POST, 20 seconds per external request and 60 seconds
+across external requests (including paths), with a 1 MiB point-response limit
+per batch and 4 MiB per motion-path response. At most 128 motion-path requests
+are allowed per layer; use `paths=false` for larger workloads. Success is
+cached publicly for one hour using HTTP cache headers; errors use `no-store`.
+Error statuses: 400 invalid parameters, 422 oversized input, 502 failed/invalid
+GPlates response, 504 GPlates timeout, 503 SQL timeout, 500 other DB errors.
+
+Example Terria catalog item:
+
+```json
+{
+  "type": "geojson",
+  "name": "Leylines POIs — 100 Ma",
+  "url": "api/gplates?time=100"
+}
+```
+
+Focused tests, from `packages/terriajs-server`:
+
+```sh
+pnpm exec jasmine spec/gplates.spec.js spec/gplatesCzml.spec.js
+# Optional public-service smoke tests using only the two documented sample
+# coordinates, without a DB tunnel or any private POI data:
+GPLATES_SERVICE_TESTS=1 pnpm exec jasmine spec/gplates.service.spec.js
+# Explicit opt-in: reads a private config, uses localhost:5432, and SENDS
+# leylines.poi COORDINATES TO THE CONFIGURED GPLATES SERVICE (at 0 and 100 Ma,
+# including motion paths and coastlines).
+GPLATES_TEST_CONFIG=/absolute/path/to/serverconfig.json pnpm exec jasmine spec/gplates.db.spec.js
+```
+
 ### Leylines H3 grids
 
 `GET /api/h3/grid` returns a CZML document containing **corridors only**.
