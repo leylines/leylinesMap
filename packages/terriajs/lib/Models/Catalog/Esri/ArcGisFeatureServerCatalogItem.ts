@@ -2,6 +2,7 @@ import { featureCollection } from "@turf/helpers";
 import { GeoJsonProperties, Geometry, GeometryCollection } from "geojson";
 import i18next, { keyFromSelector } from "i18next";
 import { computed, makeObservable, override, runInAction } from "mobx";
+import JulianDate from "terriajs-cesium/Source/Core/JulianDate";
 import WebMercatorTilingScheme from "terriajs-cesium/Source/Core/WebMercatorTilingScheme";
 import URI from "urijs";
 import { FeatureCollectionWithCrs } from "../../../Core/GeoJson";
@@ -65,7 +66,9 @@ export default class ArcGisFeatureServerCatalogItem extends MinMaxLevelMixin(
     if (!this.supportsPagination) {
       // Make a single request without pagination
       return (
-        featureDataToGeoJson(await getEsriLayerJson()) ?? {
+        featureDataToGeoJson(
+          convertEsriDatesToIso(await getEsriLayerJson())
+        ) ?? {
           type: "FeatureCollection",
           features: []
         }
@@ -123,11 +126,36 @@ export default class ArcGisFeatureServerCatalogItem extends MinMaxLevelMixin(
     }
 
     return (
-      featureDataToGeoJson(combinedEsriLayerJson) ?? {
+      featureDataToGeoJson(convertEsriDatesToIso(combinedEsriLayerJson)) ?? {
         type: "FeatureCollection",
         features: []
       }
     );
+  }
+
+  @override
+  get discreteTimes() {
+    if (!this.tileRequests) return super.discreteTimes;
+    const stratum = this.strata.get(ArcGisFeatureServerStratum.stratumName) as
+      | ArcGisFeatureServerStratum
+      | undefined;
+    return stratum?.tiledDiscreteTimes;
+  }
+
+  /**
+   * The `time` query parameter for tiled requests: the current time step, up to the next.
+   * The server includes features whose time range touches either end, so it leaves out
+   * 1ms at each end - otherwise features that end as this step starts would be included,
+   * as would features that start with the next step.
+   */
+  @computed get tiledTimeQuery() {
+    const current = this.currentDiscreteJulianDate;
+    if (!this.tileRequests || !current) return undefined;
+    const start = JulianDate.toDate(current).getTime() + 1;
+    const next = this.nextDiscreteJulianDate;
+    return next
+      ? `${start},${JulianDate.toDate(next).getTime() - 1}`
+      : `${start},null`;
   }
 
   @computed get imageryProvider() {
@@ -159,7 +187,8 @@ export default class ArcGisFeatureServerCatalogItem extends MinMaxLevelMixin(
         tilingScheme: new WebMercatorTilingScheme(),
         enablePickFeatures: this.allowFeaturePicking,
         objectIdField: this.objectIdField,
-        supportsQuantization: this.supportsQuantization
+        supportsQuantization: this.supportsQuantization,
+        time: this.tiledTimeQuery
       }),
       id: this.uniqueId,
       paintRules,
@@ -258,7 +287,8 @@ export default class ArcGisFeatureServerCatalogItem extends MinMaxLevelMixin(
 }
 
 function splitLayerIdFromPath(url: string) {
-  const regex = /^(.*FeatureServer)\/(\d+)/;
+  // MapServer layers expose the same query API as FeatureServer layers
+  const regex = /^(.*(?:FeatureServer|MapServer))\/(\d+)/;
   const matches = url.match(regex);
   if (isDefined(matches) && matches !== null && matches.length > 2) {
     return {
@@ -269,6 +299,30 @@ function splitLayerIdFromPath(url: string) {
   return {
     urlWithoutLayerId: url
   };
+}
+
+/**
+ * Esri JSON returns `esriFieldTypeDate` values as epoch milliseconds, which
+ * TableColumn can't parse as dates. Convert them (in place) to ISO strings so
+ * date fields can be used as time columns.
+ */
+function convertEsriDatesToIso(esriLayerJson: any) {
+  const dateFields: string[] = (esriLayerJson?.fields ?? [])
+    .filter((field: any) => field.type === "esriFieldTypeDate")
+    .map((field: any) => field.name);
+  if (dateFields.length === 0) return esriLayerJson;
+
+  for (const feature of esriLayerJson.features ?? []) {
+    const attributes = feature.attributes;
+    if (!attributes) continue;
+    for (const name of dateFields) {
+      const value = attributes[name];
+      if (typeof value === "number" && Number.isFinite(value)) {
+        attributes[name] = new Date(value).toISOString();
+      }
+    }
+  }
+  return esriLayerJson;
 }
 
 function cleanUrl(url: string): string {

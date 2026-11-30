@@ -1,5 +1,5 @@
 import i18next from "i18next";
-import { configure, runInAction } from "mobx";
+import { autorun, configure, runInAction } from "mobx";
 import { http, HttpResponse, passthrough } from "msw";
 import { GeomType } from "protomaps-leaflet";
 import Color from "terriajs-cesium/Source/Core/Color";
@@ -238,6 +238,33 @@ describe("ArcGisFeatureServerCatalogItem", function () {
     });
   });
 
+  it("defines a whole-world rectangle for a Web Mercator extent slightly past the edge of the world", async function () {
+    // Eg the NOAA NDFD layers. Projecting the east edge naively wraps it to -179.998°.
+    worker.use(
+      http.get(featureServerUrlTiled, () =>
+        HttpResponse.json({
+          ...tiledActVegMapJson,
+          extent: {
+            xmin: -20037507.0672,
+            ymin: 1917132.1743,
+            xmax: 20037715.9809,
+            ymax: 10107528.6612,
+            spatialReference: { wkid: 102100, latestWkid: 3857 }
+          }
+        })
+      )
+    );
+    runInAction(() => {
+      item.setTrait(CommonStrata.definition, "url", featureServerUrlTiled);
+    });
+    await item.loadMetadata();
+
+    expect(item.rectangle.west).toBeCloseTo(-180, 4);
+    expect(item.rectangle.east).toBeCloseTo(180, 4);
+    expect(item.rectangle.south).toBeCloseTo(16.97, 2);
+    expect(item.rectangle.north).toBeCloseTo(66.83, 2);
+  });
+
   describe("after loading metadata - layer with min/max extent", function () {
     beforeEach(async function () {
       runInAction(() => {
@@ -350,9 +377,300 @@ describe("ArcGisFeatureServerCatalogItem", function () {
         isDataSource(mapItem) ? mapItem.entities.values.length : 0
       ).toEqual(13);
     });
+
+    it("converts esri date fields to ISO strings", async function () {
+      const layerJson = JSON.parse(JSON.stringify(waterNetworkLayerJson));
+      layerJson.features[0].attributes.installdate = 1794873600000;
+
+      worker.use(
+        http.get(
+          "http://example.com/arcgis/rest/services/Water_Network/FeatureServer/2/query",
+          () => HttpResponse.json(layerJson)
+        )
+      );
+
+      runInAction(() => {
+        item.setTrait(CommonStrata.definition, "url", featureServerUrl);
+        item.setTrait(CommonStrata.definition, "maxFeatures", 20);
+        item.setTrait(CommonStrata.definition, "tileRequests", false);
+      });
+
+      await item.loadMapItems();
+
+      const properties = item.readyData?.features[0].properties;
+      expect(properties?.installdate).toEqual(
+        new Date(1794873600000).toISOString()
+      );
+      // Null dates are left alone
+      expect(properties?.abandate).toBeNull();
+    });
+
+    it("detects time settings from timeInfo", async function () {
+      const metadataJson = {
+        ...waterNetwork2Json,
+        timeInfo: {
+          startTimeField: "installdate",
+          endTimeField: "lastupdate",
+          trackIdField: ""
+        }
+      };
+      const layerJson = JSON.parse(JSON.stringify(waterNetworkLayerJson));
+      layerJson.features[0].attributes.installdate = 1794873600000;
+      layerJson.features[0].attributes.lastupdate = 1794895200000;
+      layerJson.features[1].attributes.installdate = 1794895200000;
+      layerJson.features[1].attributes.lastupdate = 1794916800000;
+
+      worker.use(
+        http.get(
+          "http://example.com/arcgis/rest/services/Water_Network/FeatureServer/2/query",
+          () => HttpResponse.json(layerJson)
+        ),
+        http.get(
+          "http://example.com/arcgis/rest/services/Water_Network/FeatureServer/2",
+          () => HttpResponse.json(metadataJson)
+        )
+      );
+
+      runInAction(() => {
+        item.setTrait(CommonStrata.definition, "url", featureServerUrl);
+        item.setTrait(CommonStrata.definition, "maxFeatures", 20);
+      });
+
+      await item.loadMapItems();
+
+      const time = item.defaultStyle.time;
+      expect(time.timeColumn).toBe("installdate");
+      expect(time.endTimeColumn).toBe("lastupdate");
+      // Falls back to objectIdField when there is no trackIdField
+      expect(time.idColumns).toEqual(["objectid"]);
+
+      expect(item.discreteTimes?.map((t) => t.time)).toEqual([
+        new Date(1794873600000).toISOString(),
+        new Date(1794895200000).toISOString()
+      ]);
+      expect(item.disableDateTimeSelector).toBeFalsy();
+    });
+
+    it("loads a MapServer layer", async function () {
+      worker.use(
+        http.get(
+          "http://example.com/arcgis/rest/services/Water_Network/MapServer/2/query",
+          () => HttpResponse.json(waterNetworkLayerJson)
+        ),
+        http.get(
+          "http://example.com/arcgis/rest/services/Water_Network/MapServer/2",
+          () => HttpResponse.json(waterNetwork2Json)
+        )
+      );
+
+      runInAction(() => {
+        item.setTrait(
+          CommonStrata.definition,
+          "url",
+          "http://example.com/arcgis/rest/services/Water_Network/MapServer/2"
+        );
+        item.setTrait(CommonStrata.definition, "maxFeatures", 20);
+        item.setTrait(CommonStrata.definition, "tileRequests", false);
+      });
+
+      await item.loadMapItems();
+
+      expect(item.mapItems.length).toEqual(1);
+      const mapItem = item.mapItems[0];
+      expect(
+        isDataSource(mapItem) ? mapItem.entities.values.length : 0
+      ).toEqual(13);
+    });
+
+    it("uses the OID field as idColumn for MapServer layers", async function () {
+      const metadataJson = JSON.parse(JSON.stringify(waterNetwork2Json));
+      // MapServer layer metadata has no `objectIdField`
+      delete metadataJson.objectIdField;
+      metadataJson.timeInfo = {
+        startTimeField: "installdate",
+        endTimeField: "lastupdate",
+        trackIdField: null
+      };
+
+      worker.use(
+        http.get(
+          "http://example.com/arcgis/rest/services/Water_Network/MapServer/2",
+          () => HttpResponse.json(metadataJson)
+        )
+      );
+
+      runInAction(() => {
+        item.setTrait(
+          CommonStrata.definition,
+          "url",
+          "http://example.com/arcgis/rest/services/Water_Network/MapServer/2"
+        );
+      });
+
+      await item.loadMetadata();
+
+      expect(item.objectIdField).toBe("objectid");
+      expect(item.defaultStyle.time.idColumns).toEqual(["objectid"]);
+    });
   });
 
   describe("loadMapItems - tiled query", function () {
+    describe("time-enabled layer", function () {
+      const hour = 3600 * 1000;
+      const times = [
+        Date.UTC(2021, 1, 1),
+        Date.UTC(2021, 1, 1) + 6 * hour,
+        Date.UTC(2021, 1, 1) + 12 * hour
+      ];
+      const iso = (time: number) => new Date(time).toISOString();
+
+      let distinctRequests: number;
+      let tileTimes: (string | null)[];
+      let pickTimes: (string | null)[];
+
+      const useMetadata = (overrides: object) =>
+        worker.use(
+          http.get(featureServerUrlTiled, () =>
+            HttpResponse.json({
+              ...tiledActVegMapJson,
+              timeInfo: {
+                startTimeField: "date",
+                endTimeField: null,
+                timeExtent: [times[0], times[2]],
+                timeInterval: 6,
+                timeIntervalUnits: "esriTimeUnitsHours"
+              },
+              ...overrides
+            })
+          )
+        );
+
+      const source = () =>
+        (item.mapItems[0] as ImageryParts).imageryProvider as unknown as {
+          source: ProtomapsArcGisPbfSource;
+        };
+
+      beforeEach(function () {
+        distinctRequests = 0;
+        tileTimes = [];
+        pickTimes = [];
+        worker.use(
+          http.get(`${featureServerUrlTiled}/query`, ({ request }) => {
+            const params = new URL(request.url).searchParams;
+            if (params.get("returnDistinctValues") !== "true") return;
+            distinctRequests++;
+            return HttpResponse.json({
+              features: times.map((date) => ({ attributes: { date } }))
+            });
+          }),
+          http.get(`${featureServerUrlTiled}/query/query`, ({ request }) => {
+            pickTimes.push(new URL(request.url).searchParams.get("time"));
+            return HttpResponse.json(featurePickGeojson);
+          }),
+          http.get(`${featureServerUrlTiled}/query/`, ({ request }) => {
+            tileTimes.push(new URL(request.url).searchParams.get("time"));
+            return new HttpResponse(tilePbfBuffer, {
+              headers: { "Content-Type": "application/x-protobuf" }
+            });
+          })
+        );
+        runInAction(() => {
+          item.setTrait(CommonStrata.definition, "url", featureServerUrlTiled);
+        });
+      });
+
+      it("tiles the layer, with a time step for each distinct start time", async function () {
+        useMetadata({});
+        await item.loadMapItems();
+
+        expect(item.tileRequests).toBe(true);
+        expect(distinctRequests).toBe(1);
+        expect(item.discreteTimes?.map((t) => t.time)).toEqual(times.map(iso));
+        expect(item.defaultStyle.time.timeColumn).toBe("date");
+        // The table is empty when tiling, but the time steps come from the server
+        expect(item.disableDateTimeSelector).toBeFalsy();
+      });
+
+      it("requests the current time step's tiles and features", async function () {
+        useMetadata({});
+        runInAction(() => {
+          item.setTrait(CommonStrata.user, "currentTime", iso(times[1]));
+        });
+        await item.loadMapItems();
+
+        await source().source.get({ x: 241014, y: 157088, z: 18 }, 256);
+        await source().source.pickFeatures(0, 0, 18, 2.6, -0.58);
+        // From just after this step to just before the next
+        const stepTime = `${times[1] + 1},${times[2] - 1}`;
+        expect(tileTimes).toEqual([stepTime]);
+        expect(pickTimes).toEqual([stepTime]);
+
+        // The last step is open-ended
+        runInAction(() => {
+          item.setTrait(CommonStrata.user, "currentTime", iso(times[2]));
+        });
+        await source().source.get({ x: 241014, y: 157088, z: 18 }, 256);
+        expect(tileTimes[1]).toBe(`${times[2] + 1},null`);
+      });
+
+      it("makes time steps from timeExtent and timeInterval if the layer can't return distinct values", async function () {
+        useMetadata({
+          advancedQueryCapabilities: {
+            ...tiledActVegMapJson.advancedQueryCapabilities,
+            supportsDistinct: false
+          }
+        });
+        await item.loadMapItems();
+
+        expect(distinctRequests).toBe(0);
+        expect(
+          item.discreteTimes?.map((t) => new Date(t.time).getTime())
+        ).toEqual(times);
+      });
+
+      it("makes one tile provider per time step, not per clock tick", async function () {
+        useMetadata({});
+        runInAction(() => {
+          item.setTrait(CommonStrata.user, "currentTime", iso(times[0]));
+        });
+        await item.loadMapItems();
+
+        const providers = new Set();
+        const dispose = autorun(() => {
+          providers.add(item.imageryProvider);
+        });
+
+        // The clock moves within a time step on every frame while playing
+        [1, 2, 3].forEach((minutes) =>
+          runInAction(() => {
+            item.setTrait(
+              CommonStrata.user,
+              "currentTime",
+              iso(times[0] + minutes * 60000)
+            );
+          })
+        );
+        expect(providers.size).toBe(1);
+
+        runInAction(() => {
+          item.setTrait(CommonStrata.user, "currentTime", iso(times[1]));
+        });
+        expect(providers.size).toBe(2);
+        dispose();
+      });
+
+      it("loads every feature instead if tileRequests is false", async function () {
+        useMetadata({});
+        runInAction(() => {
+          item.setTrait(CommonStrata.user, "tileRequests", false);
+        });
+        await item.loadMetadata();
+
+        expect(item.tileRequests).toBe(false);
+        expect(item.tiledTimeQuery).toBeUndefined();
+      });
+    });
+
     it("properly loads a layer", async function () {
       runInAction(() => {
         item.setTrait(CommonStrata.definition, "url", featureServerUrlTiled);
@@ -422,6 +740,40 @@ describe("ArcGisFeatureServerCatalogItem", function () {
         TableColumnType.text
       );
       expect(item.activeTableStyle.tableColorMap.type).toEqual("enum");
+    });
+
+    it("shows one legend item for each unique value, titled with its label", async function () {
+      const renderer = tiledActVegMapJson.drawingInfo.renderer;
+      const uniqueValueInfos = renderer.uniqueValueInfos
+        .slice(0, 3)
+        .map((info, i) => ({ ...info, label: `Category ${i}` }));
+      worker.use(
+        http.get(featureServerUrlTiled, () =>
+          HttpResponse.json({
+            ...tiledActVegMapJson,
+            drawingInfo: {
+              ...tiledActVegMapJson.drawingInfo,
+              renderer: { ...renderer, uniqueValueInfos }
+            }
+          })
+        )
+      );
+      runInAction(() => {
+        item.setTrait(CommonStrata.definition, "url", featureServerUrlTiled);
+      });
+      await item.loadMapItems();
+
+      // The fill colour and outline of each value are in the same item
+      const items = item.legends[0].items;
+      expect(items.map((legendItem) => legendItem.title)).toEqual([
+        "Category 0",
+        "Category 1",
+        "Category 2"
+      ]);
+      items.forEach((legendItem) => {
+        expect(legendItem.color).toBeDefined();
+        expect(legendItem.outlineColor).toBeDefined();
+      });
     });
 
     describe("ProtomapsImageryProvider - ArcGisPbfSource", function () {
