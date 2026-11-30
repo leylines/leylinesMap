@@ -16,13 +16,32 @@ export function createPoint(
   iconUrl,
   pixeloffset = [0, 0]
 ) {
+  const longitude = Number(row.x_coord),
+    latitude = Number(row.y_coord);
+  if (
+    row.x_coord === null ||
+    row.x_coord === undefined ||
+    row.y_coord === null ||
+    row.y_coord === undefined ||
+    !Number.isFinite(longitude) ||
+    Math.abs(longitude) > 180 ||
+    !Number.isFinite(latitude) ||
+    Math.abs(latitude) > 90
+  ) {
+    throw new Error("Invalid point longitude or latitude");
+  }
   const packet = {
-    id: row.id,
-    name: row.name || row.site,
-    description: description
+    id: String(row.id ?? row.gid ?? row.name ?? "point"),
+    name: String(row.name ?? row.site ?? ""),
+    description: String(description ?? "")
   };
   if (scale === 0.0) {
-    const rgba = utils.hexAToRGBA(`${iconUrl}ff`);
+    const hex =
+      typeof iconUrl === "string" &&
+      /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(iconUrl)
+        ? iconUrl
+        : "E6E400";
+    const rgba = utils.hexAToRGBA(hex.length === 6 ? `${hex}ff` : hex);
     packet.point = {
       color: { rgba: [255, 255, 255, 255] },
       outlineColor: { rgba: rgba },
@@ -62,38 +81,19 @@ export function createPoint(
       };
     }
     if (importance < 9) {
+      const far =
+        importance < 3
+          ? 4000000
+          : importance < 5
+            ? 6000000
+            : importance < 7
+              ? 8000000
+              : 10000000;
       packet.billboard.translucencyByDistance = {
         nearFarScalar: [
           1000000.0,
           1.0, // Bis 1'000 km Höhe: Volle Deckkraft (Alpha = 1.0)
-          10000000.0,
-          0.0 // Ab 1'500 km Höhe: Absolut transparent (Alpha = 0.0)
-        ]
-      };
-    } else if (importance < 7) {
-      packet.billboard.translucencyByDistance = {
-        nearFarScalar: [
-          1000000.0,
-          1.0, // Bis 1'000 km Höhe: Volle Deckkraft (Alpha = 1.0)
-          8000000.0,
-          0.0 // Ab 1'500 km Höhe: Absolut transparent (Alpha = 0.0)
-        ]
-      };
-    } else if (importance < 5) {
-      packet.billboard.translucencyByDistance = {
-        nearFarScalar: [
-          1000000.0,
-          1.0, // Bis 1'000 km Höhe: Volle Deckkraft (Alpha = 1.0)
-          6000000.0,
-          0.0 // Ab 1'500 km Höhe: Absolut transparent (Alpha = 0.0)
-        ]
-      };
-    } else if (importance < 3) {
-      packet.billboard.translucencyByDistance = {
-        nearFarScalar: [
-          1000000.0,
-          1.0, // Bis 1'000 km Höhe: Volle Deckkraft (Alpha = 1.0)
-          4000000.0,
+          far,
           0.0 // Ab 1'500 km Höhe: Absolut transparent (Alpha = 0.0)
         ]
       };
@@ -102,9 +102,9 @@ export function createPoint(
 
   packet.position = {
     cartographicDegrees: [
-      Number(row.x_coord),
-      Number(row.y_coord),
-      Number(row.z_coord) || null
+      longitude,
+      latitude,
+      Number.isFinite(Number(row.z_coord)) ? Number(row.z_coord) : 0
     ]
   };
 
@@ -121,9 +121,9 @@ export function createPolyline(
   packetArray
 ) {
   const packet = {
-    id: id,
-    name: name,
-    description: description,
+    id: String(id),
+    name: String(name ?? ""),
+    description: String(description ?? ""),
     polyline: {
       width: linewidth,
       followSurface: true,
@@ -153,9 +153,9 @@ export function createCorridor(
   { clampToGround = false } = {}
 ) {
   const packet = {
-    id: id,
-    name: name,
-    description: description,
+    id: String(id),
+    name: String(name ?? ""),
+    description: String(description ?? ""),
     corridor: {
       width: linewidth,
       // Cesium selects GroundPrimitive only when height/extrudedHeight are absent.
@@ -187,7 +187,7 @@ export async function createMultiline(
     const polylineid = `${startpoint}${endpoints[i]}`;
     polylinereference.push(`${startpoint}#position`);
     polylinereference.push(`${endpoints[i]}#position`);
-    results = exports.createPolyline(
+    createPolyline(
       polylineid,
       polylineid,
       polylineid,
@@ -196,6 +196,10 @@ export async function createMultiline(
       polylinereference,
       results
     );
+    // Entity references are not cartographic degree arrays.
+    const positions = results[results.length - 1].polyline.positions;
+    delete positions.cartographicDegrees;
+    positions.references = polylinereference;
   }
   return results;
 }
@@ -210,9 +214,9 @@ export function createArrowCarto(
   packetArray
 ) {
   const packet = {
-    id: id,
-    name: name,
-    description: description,
+    id: String(id),
+    name: String(name ?? ""),
+    description: String(description ?? ""),
     polyline: {
       width: linewidth,
       followSurface: true,
@@ -242,9 +246,9 @@ export function createPolygon(
   results
 ) {
   const packet = {
-    id: id,
-    name: name,
-    description: description,
+    id: String(id),
+    name: String(name ?? ""),
+    description: String(description ?? ""),
     polygon: {
       fill: true,
       followSurface: true,

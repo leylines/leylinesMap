@@ -175,6 +175,7 @@ function gridQuery(options) {
 
 export async function getH3Grid(pool, options) {
   const client = await pool.connect();
+  let releaseError;
   try {
     await client.query("BEGIN READ ONLY");
     await client.query(
@@ -229,12 +230,13 @@ export async function getH3Grid(pool, options) {
   } catch (error) {
     try {
       await client.query("ROLLBACK");
-    } catch {
+    } catch (rollbackError) {
+      releaseError = rollbackError;
       /* Preserve original error. */
     }
     throw error;
   } finally {
-    client.release();
+    client.release(releaseError);
   }
 }
 

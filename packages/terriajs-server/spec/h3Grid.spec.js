@@ -267,6 +267,21 @@ describe("H3 grid API", () => {
     }
   });
 
+  it("discards connections when rollback fails instead of reusing a broken transaction", async () => {
+    const rollbackError = new Error("connection lost during rollback");
+    client.query.and.callFake(async (query) => {
+      if (query === "ROLLBACK") {
+        throw rollbackError;
+      }
+      if (typeof query === "object") {
+        throw Object.assign(new Error("timeout"), { code: "57014" });
+      }
+      return { rows: [] };
+    });
+    await request(app).get("/api/h3/grid?resolution=0").expect(503);
+    expect(client.release).toHaveBeenCalledOnceWith(rollbackError);
+  });
+
   it("rolls back and releases the client on timeout", async () => {
     client.query.and.callFake(async (query) => {
       if (typeof query === "object") {

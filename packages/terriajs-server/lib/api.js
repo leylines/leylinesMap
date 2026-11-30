@@ -7,8 +7,11 @@ import * as leylines from "./leylines.js";
 import { createH3Grid } from "./h3Grid.js";
 import { createGplates } from "./gplates.js";
 import { createGplatesPoints, createGplatesCoastlines } from "./gplatesCzml.js";
-
-const router = express.Router();
+import {
+  ApiError,
+  sendApiError,
+  validateLegacyParams
+} from "./apiValidation.js";
 
 const redirectToSurvey = (_req, res) => {
   res.redirect(
@@ -44,7 +47,12 @@ const validateParams = (req, res, next) => {
   if (table && !validateIdentifier(table)) {
     return res.status(403).json({ error: "Ungültige Tabelle" });
   }
-  next();
+  try {
+    validateLegacyParams(req.params);
+    next();
+  } catch (error) {
+    return res.status(error.status ?? 400).json({ error: error.message });
+  }
 };
 
 export default function initRoutes({
@@ -52,16 +60,22 @@ export default function initRoutes({
   pgPass,
   pgHost,
   pgPort,
-  pgDatabase
+  pgDatabase,
+  pool: suppliedPool
 }) {
+  const router = express.Router();
   // 1. Pool-Konfiguration mit Shorthand-Properties
-  const pool = new Pool({
-    host: pgHost,
-    port: pgPort,
-    user: pgUser,
-    password: pgPass,
-    database: pgDatabase
-  });
+  const pool =
+    suppliedPool ??
+    new Pool({
+      host: pgHost,
+      port: pgPort,
+      user: pgUser,
+      password: pgPass,
+      database: pgDatabase,
+      connectionTimeoutMillis: 10000,
+      statement_timeout: 30000
+    });
 
   // Pool-Fehler loggen (wichtig!)
   pool.on("error", (err) => {
@@ -71,7 +85,7 @@ export default function initRoutes({
   // 2. Verbesserter Handler mit besserem Error-Handling
   const createHandler =
     (method, cacheTime = 3600) =>
-    async (req, res) => {
+    async (req, res, next) => {
       try {
         if (cacheTime > 0) {
           res.set("Cache-Control", `public, max-age=${cacheTime}`);
@@ -80,15 +94,17 @@ export default function initRoutes({
         }
         await method(req, res, pool);
       } catch (error) {
+        if (res.headersSent) {
+          return next(error);
+        }
+        if (error instanceof ApiError) {
+          return sendApiError(res, error);
+        }
         console.error(
           `Error in ${method.name || "anonymous function"}:`,
           error
         );
-        res.status(500).json({
-          error: "Internal Server Error",
-          message:
-            process.env.NODE_ENV === "development" ? error.message : undefined
-        });
+        return sendApiError(res, error);
       }
     };
 
@@ -180,7 +196,31 @@ export default function initRoutes({
   //['get', '/points/:schema/:table/:type', leylines.createPOI],
 
   routes.forEach(([verb, path, handler]) => {
-    router[verb](path, validateParams, createHandler(handler));
+    router[verb](
+      path,
+      (_req, res, next) => {
+        // Express json() eventually calls send(). This also covers errors caught
+        // inside legacy handlers, and validation failures before the handler.
+        const send = res.send;
+        res.send = function (body) {
+          if (this.statusCode >= 400) {
+            this.set("Cache-Control", "no-store");
+          }
+          return send.call(this, body);
+        };
+        next();
+      },
+      validateParams,
+      createHandler(handler)
+    );
+  });
+
+  // Express rejects malformed percent-encoded route parameters before handlers.
+  router.use((error, _req, res, next) => {
+    if (!(error instanceof URIError) || res.headersSent) {
+      return next(error);
+    }
+    return sendApiError(res, new ApiError("Invalid URL encoding"));
   });
 
   return router;

@@ -72,6 +72,51 @@ To run the server in the foreground, you can do this:
 
 1. Run `pnpm test`
 
+### Leylines arrow layers
+
+`GET /api/arrow/:schema/:table/:group/:width/:color` returns CZML arrow
+polylines for rows whose `"group"` matches the requested value. For example:
+
+```text
+/api/arrow/history/path/atlantis/20/255,215,0,196
+```
+
+`width` is a positive number in pixels; `color` is RGB or RGBA with integer
+channels between 0 and 255 (RGB defaults to alpha 255). Invalid styles return 400 before accessing the DB. The
+existing schema allowlist and table-identifier validation apply.
+
+Geometry is read as GeoJSON from the separately quoted schema/table. LineString
+and MultiLineString are supported; disconnected parts get separate arrows and
+retain their original direction. Coordinates are expected in WGS84 lon/lat;
+optional Z values are preserved in CZML, and absent Z values default to zero.
+Null and empty geometries are skipped. No `id` column is required (for example,
+`history.path` uses `gid`); packet IDs are deterministic within the sorted result.
+
+Focused regression tests: `pnpm --filter terriajs-server exec jasmine spec/arrow.spec.js`.
+
+### Legacy API validation and review
+
+The legacy point, line, grid, area and export routes are reviewed in
+[`API_REVIEW.md`](API_REVIEW.md), including test commands and remaining catalog
+generator findings. Existing routes and successful output formats are preserved.
+Errors use JSON and `Cache-Control: no-store`; missing data sources return 404,
+invalid styles/filters 400, denied DB sources 403, database unavailability/query
+timeouts 503, and unexpected failures 500. API-created pools use a 10-second
+connection/acquisition timeout and a 30-second SQL timeout. Legacy width values
+must be greater than zero and at most 1,000,000 to prevent invalid/overflowing
+geometry. Finite grid bearings are normalized modulo 360 before trigonometry.
+
+Do not confuse width units: legacy `/line`, `/delaunay` and `/voronoi` widths
+are buffer distances in meters (corridor full width is twice that distance);
+Arrow widths are pixels, and H3 corridor widths are full widths in meters.
+Legacy buffer transparency is intentionally unchanged.
+
+Optional read-only live checks (from `packages/terriajs-server`):
+
+```sh
+LEYLINES_API_TEST_CONFIG=/absolute/path/to/serverconfig.json pnpm exec jasmine spec/leylines-api.db.spec.js
+```
+
 ### GPlates reconstruction layers
 
 | Endpoint                           | Output  | Content                                               |

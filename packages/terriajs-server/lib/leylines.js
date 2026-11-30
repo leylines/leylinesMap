@@ -6,6 +6,40 @@ import * as postgis from "./postGIS.js";
 import * as leylinesSolids from "leylines-solids";
 import * as kml from "./createKml.js";
 import { escapeIdentifier } from "pg";
+import {
+  ApiError,
+  MAX_LEGACY_WIDTH,
+  lineStyle,
+  numeric,
+  rgba,
+  sendApiError,
+  validateLegacyParams
+} from "./apiValidation.js";
+
+function gridDefinition(params) {
+  validateLegacyParams(params);
+  const collection = Object.hasOwn(leylinesSolids, params.category)
+    ? leylinesSolids[params.category]
+    : null;
+  const solidData =
+    collection && Object.hasOwn(collection, params.solid)
+      ? collection[params.solid]
+      : null;
+  if (
+    !Array.isArray(solidData?.points) ||
+    (params.type === "lines" && !Array.isArray(solidData.lines))
+  ) {
+    throw new ApiError("Solid not found", 404);
+  }
+  const points = leylinesSolids.getPoints(
+    Number(params.latitude),
+    Number(params.longitude),
+    Number(params.bearing) % 360,
+    params.form,
+    solidData.points
+  );
+  return { solidData, points };
+}
 
 export async function createPointLayer(req, res, pool) {
   // Struktur: /api/layer/:schema/:table/:filterField/:type?/:image?
@@ -25,27 +59,16 @@ export async function createPointLayer(req, res, pool) {
     return res.json([...header, ...packets]);
   } catch (error) {
     console.error(`Error in createPointLayer [${schema}.${table}]:`, error);
-    return res.status(500).json({ error: "Internal Server Error" });
+    return sendApiError(res, error);
   }
 }
 
 export async function createGrid(req, res, pool) {
   // 1. Import der Solids (sollte am besten oben im File einmalig stehen)
-  const { latitude, longitude, bearing, form, category, solid, type, pois } =
-    req.params;
+  const { category, type, pois } = req.params;
 
   // 2. Daten holen ohne teures Deep Copy
-  const solidData = leylinesSolids[category]?.[solid];
-  if (!solidData) return res.status(404).send("Solid not found");
-
-  // 3. Mathematik (Synchron!)
-  const points = leylinesSolids.getPoints(
-    parseFloat(latitude),
-    parseFloat(longitude),
-    parseFloat(bearing),
-    form,
-    solidData.points
-  );
+  const { solidData, points } = gridDefinition(req.params);
 
   // 4. Header erstellen
   const packets = czml.createHeader();
@@ -119,7 +142,7 @@ export async function createGrid(req, res, pool) {
     return res.json(packets);
   } catch (error) {
     console.error("Grid Error:", error);
-    return res.status(500).send("Internal Server Error");
+    return sendApiError(res, error);
   }
 }
 
@@ -128,14 +151,7 @@ export async function exportGrid(req, res) {
     req.params;
 
   // Daten vorbereiten
-  const solids = JSON.parse(JSON.stringify(leylinesSolids[category][solid]));
-  const points = await leylinesSolids.getPoints(
-    latitude,
-    longitude,
-    bearing,
-    form,
-    solids.points
-  );
+  const { solidData: solids, points } = gridDefinition(req.params);
 
   const styleId = `${category}-${solid}-${type}`;
   const styles = {
@@ -181,7 +197,7 @@ export async function exportGrid(req, res) {
     return res.status(200).send(kmlContent);
   } catch (error) {
     console.error("Grid Export Error:", error);
-    return res.status(500).send("Internal Server Error");
+    return sendApiError(res, error);
   }
 }
 
@@ -193,7 +209,7 @@ export async function exportPOI(req, res, pool) {
 
   // Wir holen uns die Daten direkt mit Geometrie als WKT
   const select = `
-    SELECT id, name, description, x_coord, y_coord, z_coord, ST_AsText(geom) as wkt
+    SELECT *, ST_AsGeoJSON(geom)::json AS _point_geometry
     FROM ${maintable}
     WHERE type = $1
   `;
@@ -216,7 +232,7 @@ export async function exportPOI(req, res, pool) {
     return res.send(kmlContent);
   } catch (error) {
     console.error("KML Export Error:", error);
-    return res.status(500).send("Internal Server Error");
+    return sendApiError(res, error);
   }
 }
 
@@ -226,8 +242,10 @@ export async function createDelaunay(req, res, pool) {
   const escapedSchema = escapeIdentifier(schema);
   const escapedTable = escapeIdentifier(table);
   const maintable = `${escapedSchema}.${escapedTable}`;
-  const linewidth = parseInt(width) || 1;
-  const colorArray = color.split(",").map((x) => parseInt(x));
+  const { distance: linewidth, color: colorArray } = lineStyle({
+    width,
+    color
+  });
 
   try {
     const header = czml.createHeader();
@@ -242,7 +260,7 @@ export async function createDelaunay(req, res, pool) {
     return res.json(czmlfile);
   } catch (error) {
     console.error(`Error in createDelaunay [${maintable}]:`, error);
-    return res.status(500).json({ error: "Internal Server Error" });
+    return sendApiError(res, error);
   }
 }
 
@@ -252,8 +270,10 @@ export async function createVoronoi(req, res, pool) {
   const escapedSchema = escapeIdentifier(schema);
   const escapedTable = escapeIdentifier(table);
   const maintable = `${escapedSchema}.${escapedTable}`;
-  const linewidth = parseInt(width) || 1;
-  const colorArray = color.split(",").map((x) => parseInt(x));
+  const { distance: linewidth, color: colorArray } = lineStyle({
+    width,
+    color
+  });
 
   try {
     const header = czml.createHeader();
@@ -268,7 +288,7 @@ export async function createVoronoi(req, res, pool) {
     return res.json(czmlfile);
   } catch (error) {
     console.error(`Error in createVoronoi [${maintable}]:`, error);
-    return res.status(500).json({ error: "Internal Server Error" });
+    return sendApiError(res, error);
   }
 }
 
@@ -278,26 +298,11 @@ export async function createLine(req, res, pool) {
   const escapedTable = escapeIdentifier(table);
   const maintable = `${escapedSchema}.${escapedTable}`;
 
-  let linewidth = parseInt(width);
-  let colorString = color;
-
-  // 1. Vordefinierte Typen (Mapping statt Switch wäre auch möglich, aber Switch ist hier klar)
-  switch (type) {
-    case "major":
-      colorString = "255,255,255";
-      linewidth = 15000;
-      break;
-    case "basic":
-      colorString = "255,255,66";
-      linewidth = 5000;
-      break;
-    case "minor":
-      colorString = "255,165,0";
-      linewidth = 500;
-      break;
-  }
-
-  const colorArray = colorString.split(",").map((x) => parseInt(x));
+  const { distance: linewidth, color: colorArray } = lineStyle({
+    width,
+    color,
+    type
+  });
 
   // 2. Header initialisieren
   const packets = czml.createHeader();
@@ -320,46 +325,28 @@ export async function createLine(req, res, pool) {
       group,
       linewidth,
       colorArray,
-      type
+      type,
+      maintable
     );
     packets.push(...poiPackets);
 
     return res.json(packets);
   } catch (error) {
     console.error("Error creating line:", error.message);
-    return res.status(500).json({ error: "Internal Server Error" });
+    return sendApiError(res, error);
   }
 }
 
 export async function exportLine(req, res, pool) {
   const { schema, table, group, width, type } = req.params;
-  let { color } = req.params;
+  const { color } = req.params;
 
   // Sicherheit: Identifikatoren validieren
   const escapedSchema = escapeIdentifier(schema);
   const escapedTable = escapeIdentifier(table);
   const maintable = `${escapedSchema}.${escapedTable}`;
 
-  let linewidth = parseInt(width);
-
-  // Deine Typ-Logik (bleibt funktional gleich)
-  switch (type) {
-    case "major":
-      color = "255,255,255";
-      linewidth = 15000;
-      break;
-    case "basic":
-      color = "255,255,66";
-      linewidth = 5000;
-      break;
-    case "minor":
-      color = "255,165,0";
-      linewidth = 500;
-      break;
-  }
-
-  const colorArray = color.split(",").map((x) => parseInt(x));
-  const styles = { color: colorArray, distance: linewidth };
+  const styles = lineStyle({ width, color, type });
 
   try {
     const kmlHeader = await kml.getHeader(group);
@@ -389,16 +376,23 @@ export async function exportLine(req, res, pool) {
     return res.status(200).send(fullKml);
   } catch (error) {
     console.error("Export Fehler:", error);
-    return res.status(500).send("Internal Server Error");
+    return sendApiError(res, error);
   }
 }
 
 export async function createArrow(req, res, pool) {
   const { schema, table, group, width, color } = req.params;
+  let linewidth, colorArray;
+  try {
+    linewidth = numeric(width, "width", Number.MIN_VALUE, MAX_LEGACY_WIDTH);
+    colorArray = rgba(color);
+  } catch (error) {
+    res.set("Cache-Control", "no-store");
+    return res.status(400).json({ error: error.message });
+  }
   const escapedSchema = escapeIdentifier(schema);
   const escapedTable = escapeIdentifier(table);
   const maintable = `${escapedSchema}.${escapedTable}`;
-  const colorArray = color.split(",").map(Number);
 
   // Header synchron starten
   const packets = czml.createHeader();
@@ -409,7 +403,7 @@ export async function createArrow(req, res, pool) {
       pool,
       maintable,
       group,
-      width,
+      linewidth,
       colorArray
     );
     packets.push(...arrowPackets);
@@ -417,7 +411,8 @@ export async function createArrow(req, res, pool) {
     return res.json(packets);
   } catch (error) {
     console.error("Error creating arrow:", error.message);
-    return res.status(500).json({ error: "Internal Server Error" });
+    res.set("Cache-Control", "no-store");
+    return sendApiError(res, error);
   }
 }
 
@@ -428,7 +423,7 @@ export async function createArea(req, res, pool) {
   const outlinecolor = [255, 0, 0, 255];
   const extrudeheight = 10000;
 
-  let czmlfile = czml.createHeader([]);
+  let czmlfile = czml.createHeader();
 
   czmlfile = await postgis.pgCreateArea(
     czmlfile,
