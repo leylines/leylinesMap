@@ -340,7 +340,7 @@ describe("H3 grid API", () => {
 });
 
 describe("Corridor ground rendering", () => {
-  it("keeps existing Leylines corridors at their historical height by default", () => {
+  it("keeps the low-level corridor helper's historical height unless the caller requests ground rendering", () => {
     const packets = [];
     createCorridor(
       "legacy",

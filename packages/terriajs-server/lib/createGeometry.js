@@ -115,7 +115,8 @@ export function createCorridor(points, lines, distance, color) {
       linewidth,
       gridColor,
       positions,
-      newPackets
+      newPackets,
+      { clampToGround: true }
     );
     czml.createPolyline(
       `${name}p`,

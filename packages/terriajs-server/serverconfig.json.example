@@ -4,7 +4,7 @@
 
   // Optional Leylines marker styling, loaded and validated ONCE at startup.
   // Paths are relative to this serverconfig file, not to the working directory.
-  // Copy point-styles.example.json to this location and restart the server.
+  // Copy pointStyles.json.example to this location and restart the server.
   // Alternatively put that JSON object directly under "pointStyles".
   // Do not set both pointStyles and pointStylesFile.
   // "pointStylesFile": "styles/points.json",

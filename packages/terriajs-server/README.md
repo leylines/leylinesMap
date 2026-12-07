@@ -554,9 +554,15 @@ H3 corridors are clamped to the ground: CZML deliberately omits `height` and
 `extrudedHeight` so Cesium uses its ground-geometry renderer. Explicit
 `height: 0` would place ordinary triangles on the ellipsoid; over long edges,
 their interiors can fall below the surface and show triangular visibility
-artifacts. This change is H3-specific; existing Leylines corridors keep their
-historical height behavior. Ground rendering requires Cesium ground-primitive
+artifacts. Ground rendering requires Cesium ground-primitive
 support in the browser.
+
+Generated `/api/createGrid/.../lines` corridors also deliberately omit height
+and extrusion so Cesium uses ground rendering. Their center polylines remain
+clamped as before. This avoids fills disappearing under the ellipsoid/terrain
+while zooming; widths, colors, model coordinates and KML exports are unchanged.
+The separate legacy line/Delaunay/Voronoi buffer helper keeps its existing height
+behavior. Ground rendering requires browser ground-primitive support.
 
 The document packet includes `properties.h3Resolution`, `scope`, `cellCount`
 and `edgeCount`. Corridor IDs encode the sorted pair of neighboring H3 cells,
