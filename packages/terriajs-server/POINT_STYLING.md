@@ -53,7 +53,7 @@ Or put the entire style object directly under `pointStyles`:
 ```
 
 This conservative starter makes GPlates points larger from far away without
-changing any other source. `point-styles.example.json` contains the same starter
+changing any other source. `pointStyles.json.example` contains the same starter
 as a separate file. At 10,000 km the marker is 9 × 0.7 = **6.3 pixels**, compared
 with the old 7 × 0.1 = 0.7 pixels. The values interpolate between near and far;
 this is camera distance in meters, not map zoom level or geologic time.

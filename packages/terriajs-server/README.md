@@ -88,7 +88,7 @@ stars with source-colored outlines, configurable sizes and normal distance/
 importance scaling, without preparing a star image file for every color.
 
 See **[POINT_STYLING.md](POINT_STYLING.md)** for all fields, source names, rule
-priority, Docker paths and examples. `point-styles.example.json` is a conservative
+priority, Docker paths and examples. `pointStyles.json.example` is a conservative
 starter that only enlarges GPlates markers at distance (9 pixels, 70% far scale).
 
 ### Leylines arrow layers

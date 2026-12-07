@@ -366,7 +366,7 @@ describe("Point style startup loading", () => {
   it("ships a valid conservative starter profile for larger distant GPlates points", () => {
     const example = JSON.parse(
       readFileSync(
-        new URL("../point-styles.example.json", import.meta.url),
+        new URL("../pointStyles.json.example", import.meta.url),
         "utf8"
       )
     );
