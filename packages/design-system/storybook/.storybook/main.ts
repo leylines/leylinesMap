@@ -8,14 +8,21 @@ const config: StorybookConfig = {
   stories: [
     "../src/**/*.mdx",
     "../src/**/*.stories.@(js|jsx|mjs|ts|tsx)",
-    "../../components/src/**/*.mdx",
-    "../../components/src/**/*.stories.@(js|jsx|mjs|ts|tsx)"
+    {
+      directory: "../../components/src/foundations",
+      titlePrefix: "Foundations"
+    },
+    {
+      directory: "../../components/src/primitives",
+      titlePrefix: "Components"
+    }
   ],
   addons: [
     "@storybook/addon-vitest",
     "@storybook/addon-a11y",
     "@storybook/addon-docs",
     "@storybook/addon-designs",
+    "@storybook/addon-mcp",
     "storybook-dark-mode"
   ],
   core: {
@@ -68,7 +75,7 @@ const config: StorybookConfig = {
       resolve: {
         alias: [
           {
-            find: /^@terria\/design-system\/(layers|tokens|reset|base|typography|fonts)\.css$/,
+            find: /^@terria\/design-system\/(layers|tokens|reset|base|icon|typography|fonts)\.css$/,
             replacement: resolve(__dirname, "../../components/src/css/$1.css")
           },
           {

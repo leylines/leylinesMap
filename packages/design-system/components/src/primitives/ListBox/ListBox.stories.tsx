@@ -15,7 +15,6 @@ import { ListBox, ListBoxItem, ListBoxItemIndicator, ListBoxSection } from ".";
 import { figmaDesign } from "../../figma";
 
 const meta = {
-  title: "Example/ListBox",
   component: ListBox,
   parameters: figmaDesign("ListBox"),
   subcomponents: { ListBoxItem, ListBoxItemIndicator, ListBoxSection },
@@ -64,7 +63,7 @@ export const WithDescriptions: Story = {
   render: (args) => (
     <ListBox {...args}>
       <ListBox.Item id="osm" textValue="OpenStreetMap">
-        <MapIcon aria-hidden size={20} />
+        <MapIcon aria-hidden />
         <div style={titleStyle}>
           <Label>OpenStreetMap</Label>
           <Description>Streets and places</Description>
@@ -72,7 +71,7 @@ export const WithDescriptions: Story = {
         <ListBox.ItemIndicator />
       </ListBox.Item>
       <ListBox.Item id="satellite" textValue="Satellite">
-        <WorldIcon aria-hidden size={20} />
+        <WorldIcon aria-hidden />
         <div style={titleStyle}>
           <Label>Satellite</Label>
           <Description>Aerial imagery</Description>
@@ -80,7 +79,7 @@ export const WithDescriptions: Story = {
         <ListBox.ItemIndicator />
       </ListBox.Item>
       <ListBox.Item id="terrain" textValue="Terrain">
-        <WorldMapIcon aria-hidden size={20} />
+        <WorldMapIcon aria-hidden />
         <div style={titleStyle}>
           <Label>Terrain</Label>
           <Description>Elevation shaded relief</Description>
@@ -96,14 +95,14 @@ export const Danger: Story = {
   render: (args) => (
     <ListBox {...args}>
       <ListBox.Item textValue="Zoom to layer">
-        <MapIcon aria-hidden size={20} />
+        <MapIcon aria-hidden />
         <div style={titleStyle}>
           <Label>Zoom to layer</Label>
           <Description>Fit the map to its extent</Description>
         </div>
       </ListBox.Item>
       <ListBox.Item textValue="Remove layer" variant="danger">
-        <TrashIcon aria-hidden size={20} />
+        <TrashIcon aria-hidden />
         <div style={titleStyle}>
           <Label>Remove layer</Label>
           <Description>Removes it from the workbench</Description>

@@ -66,6 +66,12 @@ export default abstract class GlobeOrMap {
 
   abstract destroy(): void;
 
+  /** Zooms in a step, as the map navigation's zoom-in button does */
+  abstract zoomIn(): void;
+
+  /** Zooms out a step, as the map navigation's zoom-out button does */
+  abstract zoomOut(): void;
+
   abstract doZoomTo(
     target: CameraView | Rectangle | MappableMixin.Instance,
     flightDurationSeconds: number
@@ -144,6 +150,11 @@ export default abstract class GlobeOrMap {
    */
   get attributions(): string[] {
     return [];
+  }
+
+  /** The map engine's own credit, as HTML: its logo or its attribution prefix */
+  get creditLogo(): string | undefined {
+    return undefined;
   }
   /**
    * Picks features based off a latitude, longitude and (optionally) height.

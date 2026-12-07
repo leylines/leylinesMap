@@ -771,7 +771,8 @@ export type {
   SliderThumbProps,
   SliderTicksProps,
   SliderTooltipContent,
-  SliderTrackProps
+  SliderTrackProps,
+  SliderVariant
 } from "./primitives/Slider";
 export {
   moveItems,
@@ -827,6 +828,9 @@ export {
   ToggleButtonGroupRoot
 } from "./primitives/ToggleButtonGroup";
 export type { ToggleButtonGroupProps } from "./primitives/ToggleButtonGroup";
+
+export { Toolbar } from "./primitives/Toolbar";
+export type { ToolbarProps } from "./primitives/Toolbar";
 
 export { Badge, BadgeAnchor, BadgeLabel, BadgeRoot } from "./primitives/Badge";
 export type {

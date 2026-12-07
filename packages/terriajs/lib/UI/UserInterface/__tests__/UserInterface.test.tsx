@@ -4,7 +4,9 @@ import { render } from "vitest-browser-react";
 import { page } from "vitest/browser";
 import { addDatasets } from "../../test/datasets";
 import { TILES } from "../../test/tiles";
+import { UISlotsProvider } from "../Slots";
 import { createTerria, waitForMap } from "../../test/terria";
+import type { MenuBarProps } from "../MenuBar/MenuBar";
 import { UserInterface } from "../UserInterface";
 
 // The colour at the middle of an element, as the screen shows it
@@ -125,6 +127,197 @@ describe("UserInterface", () => {
         )
       )
       .toBe(true);
+  });
+
+  it("places the menu bar at the top right, above the map navigation", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface terria={terria} viewState={viewState} />
+    );
+
+    const map = screen.getByRole("main").element().getBoundingClientRect();
+    const menuBar = screen
+      .getByRole("navigation")
+      .element()
+      .getBoundingClientRect();
+    expect([map.right - menuBar.right, menuBar.top]).toEqual([16, 16]);
+    const zoomIn = screen
+      .getByRole("button", { name: "Zoom in" })
+      .element()
+      .getBoundingClientRect();
+    expect(zoomIn.top).toBeGreaterThan(menuBar.bottom);
+  });
+
+  it("keeps the map's controls over the 2D map", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface terria={terria} viewState={viewState} />
+    );
+
+    const zoomIn = screen.getByRole("button", { name: "Zoom in" });
+    await expect.element(zoomIn).toBeVisible();
+    await waitForMap(terria);
+    // What's on top at the button's centre is the button, not the map
+    const { x, y, width, height } = zoomIn.element().getBoundingClientRect();
+    expect(
+      zoomIn
+        .element()
+        .contains(document.elementFromPoint(x + width / 2, y + height / 2))
+    ).toBe(true);
+  });
+
+  it("leaves the map under the space between its controls", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface terria={terria} viewState={viewState} />
+    );
+    const zoomOut = screen.getByRole("button", { name: "Zoom out" });
+    await expect.element(zoomOut).toBeVisible();
+    await waitForMap(terria);
+
+    // In the gap under the zoom buttons, above the next control
+    const { x, width, bottom } = zoomOut.element().getBoundingClientRect();
+    expect(
+      screen
+        .getByRole("main")
+        .element()
+        .contains(document.elementFromPoint(x + width / 2, bottom + 4))
+    ).toBe(true);
+  });
+
+  it("leaves the map under the space beside its controls, under the menu bar", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface terria={terria} viewState={viewState} />
+    );
+    const zoomIn = screen.getByRole("button", { name: "Zoom in" });
+    await expect.element(zoomIn).toBeVisible();
+    await waitForMap(terria);
+
+    // Left of the zoom buttons, under the wider menu bar: no control there
+    const { x, y, height } = zoomIn.element().getBoundingClientRect();
+    expect(
+      screen
+        .getByRole("main")
+        .element()
+        .contains(document.elementFromPoint(x - 8, y + height / 2))
+    ).toBe(true);
+  });
+
+  it("has the map's branding, location search and data buttons in its side panel", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface terria={terria} viewState={viewState} />
+    );
+
+    const sidePanel = screen.getByRole("complementary");
+    await expect
+      .element(
+        sidePanel.getByRole("combobox", { name: "Search for locations" })
+      )
+      .toBeVisible();
+    await expect
+      .element(sidePanel.getByRole("button", { name: "Explore data" }))
+      .toBeVisible();
+    await expect
+      .element(sidePanel.getByRole("button", { name: "Upload data" }))
+      .toBeVisible();
+    expect(sidePanel.element().querySelector("img")).not.toBeNull();
+  });
+
+  it("shows the app's version on Terria's logo", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface terria={terria} viewState={viewState} version="8.1.0" />
+    );
+
+    await expect
+      .element(screen.getByRole("complementary").getByTitle("Version: 8.1.0"))
+      .toBeInTheDocument();
+  });
+
+  it("scrolls only the datasets, keeping search and adding data in view", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface terria={terria} viewState={viewState} />
+    );
+    await addDatasets(
+      terria,
+      Array.from({ length: 12 }, (_, i) => `Dataset ${i + 1}`)
+    );
+
+    const panel = screen.getByRole("complementary").element();
+    const datasets = screen.getByRole("grid", { name: "Datasets (12)" });
+    await expect.element(datasets).toBeInTheDocument();
+    // The side panel itself doesn't scroll
+    expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    // The datasets do, under their heading
+    const scroller = datasets.element().parentElement!;
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    await expect
+      .element(screen.getByRole("combobox", { name: "Search for locations" }))
+      .toBeInViewport();
+    await expect
+      .element(screen.getByRole("heading", { name: "Datasets (12)" }))
+      .toBeInViewport();
+  });
+
+  it("shows an app's own side panel in place of its default", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UISlotsProvider slots={{ SidePanel: () => <p>Our catalogue</p> }}>
+        <UserInterface terria={terria} viewState={viewState} />
+      </UISlotsProvider>
+    );
+
+    await expect
+      .element(screen.getByRole("complementary").getByText("Our catalogue"))
+      .toBeVisible();
+  });
+
+  it("shows the app's own menu items in the menu bar", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UserInterface
+        terria={terria}
+        viewState={viewState}
+        menuItems={<a href="#about">About</a>}
+      />
+    );
+
+    await expect
+      .element(
+        screen.getByRole("navigation").getByRole("link", { name: "About" })
+      )
+      .toBeVisible();
+  });
+
+  it("gives the app's menu items to its own menu bar, in place of the default", async () => {
+    const { terria, viewState } = createTerria();
+    const screen = await render(
+      <UISlotsProvider
+        slots={{
+          MenuBar: ({ children }: MenuBarProps) => (
+            <header>
+              <span>Our bar</span>
+              {children}
+            </header>
+          )
+        }}
+      >
+        <UserInterface
+          terria={terria}
+          viewState={viewState}
+          menuItems={<a href="#about">About</a>}
+        />
+      </UISlotsProvider>
+    );
+
+    await expect.element(screen.getByText("Our bar")).toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "About" }))
+      .toBeVisible();
+    expect(screen.getByRole("navigation").query()).toBeNull();
   });
 
   it("is styled by the design system", async () => {

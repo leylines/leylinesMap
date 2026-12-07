@@ -5,7 +5,7 @@ import { TooltipPrimitive } from ".";
 import { figmaDesign } from "../../figma";
 
 const meta = {
-  title: "Example/Tooltip/Primitive",
+  title: "Tooltip/Primitive",
   component: TooltipPrimitive,
   parameters: figmaDesign("Tooltip"),
   args: { delay: 0, children: null },
@@ -59,7 +59,7 @@ export const CustomTrigger: Story = {
   render: (args) => (
     <TooltipPrimitive {...args}>
       <TooltipPrimitive.Trigger aria-label="About this layer">
-        <InfoCircleIcon size={16} />
+        <InfoCircleIcon size="sm" />
       </TooltipPrimitive.Trigger>
       <TooltipPrimitive.Content showArrow>
         <TooltipPrimitive.Arrow />

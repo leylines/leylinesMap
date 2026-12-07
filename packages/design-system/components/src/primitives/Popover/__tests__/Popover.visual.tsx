@@ -5,7 +5,7 @@ import {
   AdjustmentsHorizontalIcon,
   InfoCircleIcon
 } from "@terria/design-system-icons";
-import { focusVisible, snap, viewport } from "../../../visual";
+import { animationsEnded, focusVisible, snap, viewport } from "../../../visual";
 import { Button } from "../../Button";
 import { Popover } from "..";
 import "./popover.visual.css";
@@ -14,9 +14,7 @@ import "./popover.visual.css";
 // two frames drawn since, so nothing is caught on a layer of its own
 const settled = async (): Promise<void> => {
   await expect.poll(() => document.querySelector("[data-entering]")).toBeNull();
-  await Promise.all(
-    document.getAnimations().map((animation) => animation.finished)
-  );
+  await animationsEnded();
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => requestAnimationFrame(resolve));
 };
@@ -39,7 +37,7 @@ const mapSettings = ({
   <div className="popover-visual-stage">
     <Popover>
       <Button isIconOnly aria-label="Map settings">
-        <AdjustmentsHorizontalIcon size={20} />
+        <AdjustmentsHorizontalIcon />
       </Button>
       <Popover.Content placement={placement}>
         <Popover.Dialog>
@@ -113,7 +111,7 @@ describe("Popover.Trigger", () => {
   const trigger = (
     <Popover>
       <Popover.Trigger aria-label="Layer info">
-        <InfoCircleIcon size={20} />
+        <InfoCircleIcon size="md" />
       </Popover.Trigger>
       <Popover.Content>
         <Popover.Dialog>
@@ -140,7 +138,7 @@ describe("Popover.Trigger", () => {
     await render(
       <Popover>
         <Popover.Trigger aria-label="Layer info" aria-disabled="true">
-          <InfoCircleIcon size={20} />
+          <InfoCircleIcon size="md" />
         </Popover.Trigger>
         <Popover.Content>
           <Popover.Dialog>Data from the 2021 census.</Popover.Dialog>

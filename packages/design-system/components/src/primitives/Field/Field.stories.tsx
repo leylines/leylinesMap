@@ -7,7 +7,6 @@ import { Description, FieldError, Label, TextField } from ".";
 import { figmaDesign } from "../../figma";
 
 const meta = {
-  title: "Example/Field",
   component: TextField,
   parameters: figmaDesign("TextField"),
   subcomponents: { Label, Description, FieldError },
@@ -45,7 +44,7 @@ export const WithInfoIcon: Story = {
     <TextField {...args}>
       <Label>
         Your name
-        <InfoCircleIcon aria-hidden size={12} />
+        <InfoCircleIcon aria-hidden size="xs" />
       </Label>
       <Input fullWidth placeholder="John" />
       <Description>We&apos;ll never share this with anyone else</Description>

@@ -10,6 +10,7 @@
     "@storybook/addon-a11y": "catalog:storybook",
     "@storybook/addon-designs": "catalog:storybook",
     "@storybook/addon-docs": "catalog:storybook",
+    "@storybook/addon-mcp": "catalog:storybook",
     "@storybook/addon-vitest": "catalog:storybook",
     "@storybook/react-vite": "catalog:storybook",
     "@types/react": "catalog:types",
@@ -42,8 +43,8 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "build-storybook": "pnpm --filter @terria/design-system-icons generate-icons && storybook build",
-    "storybook": "pnpm --filter @terria/design-system-icons generate-icons && storybook dev -p 6006",
+    "build-storybook": "pnpm --filter @terria/design-system-icons build && storybook build",
+    "storybook": "pnpm --filter @terria/design-system-icons build && storybook dev -p 6006",
     "visual": "vitest run -c vitest.visual.config.ts",
     "lint": "eslint . && stylelint \"**/*.css\" --allow-empty-input",
     "chromatic": "chromatic --config-file ../chromatic.config.json"

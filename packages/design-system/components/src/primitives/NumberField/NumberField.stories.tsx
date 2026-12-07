@@ -6,7 +6,6 @@ import { figmaDesign } from "../../figma";
 import "../InputGroup/input-group.stories.css";
 
 const meta = {
-  title: "Example/NumberField",
   component: NumberField,
   parameters: figmaDesign("NumberField"),
   subcomponents: {
@@ -138,11 +137,11 @@ export const CustomIcons: Story = {
       <Label>Zoom level</Label>
       <NumberField.Group>
         <NumberField.DecrementButton>
-          <ZoomOutIcon aria-hidden size={16} />
+          <ZoomOutIcon aria-hidden />
         </NumberField.DecrementButton>
         <NumberField.Input />
         <NumberField.IncrementButton>
-          <ZoomIcon aria-hidden size={16} />
+          <ZoomIcon aria-hidden />
         </NumberField.IncrementButton>
       </NumberField.Group>
     </NumberField>

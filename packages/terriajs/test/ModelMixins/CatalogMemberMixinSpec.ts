@@ -1,5 +1,6 @@
 import { IReactionDisposer, reaction, runInAction } from "mobx";
 import WebMapServiceCatalogItem from "../../lib/Models/Catalog/Ows/WebMapServiceCatalogItem";
+import { JsonObject } from "../../lib/Core/Json";
 import CommonStrata from "../../lib/Models/Definition/CommonStrata";
 import createStratumInstance from "../../lib/Models/Definition/createStratumInstance";
 import updateModelFromJson from "../../lib/Models/Definition/updateModelFromJson";
@@ -181,6 +182,94 @@ describe("CatalogMemberMixin", function () {
 
       expect(wmsItem.styles).toBe("test2");
       expect(wmsItem.layers).toBe("layers-test");
+    });
+
+    describe(" - modelDimensions selectedId", () => {
+      const selectedId = () => {
+        const dimension = wmsItem.selectableDimensions.find(
+          (dim) => dim.id === "draping"
+        );
+        if (!dimension || !isEnum(dimension)) throw "Couldn't find draping";
+        return dimension.selectedId;
+      };
+
+      beforeEach(() => {
+        wmsItem.setTrait(CommonStrata.definition, "styles", "flat");
+        wmsItem.setTrait(CommonStrata.definition, "modelDimensions", [
+          createStratumInstance(EnumDimensionTraits, {
+            id: "draping",
+            selectedId: "no",
+            options: [
+              createStratumInstance(DimensionOptionTraits, {
+                id: "yes",
+                value: { styles: "draped" }
+              }),
+              createStratumInstance(DimensionOptionTraits, {
+                id: "no",
+                value: { styles: "flat" }
+              })
+            ]
+          })
+        ]);
+      });
+
+      it("shows the option the model's traits match when set without the dropdown", () => {
+        wmsItem.setTrait(CommonStrata.user, "styles", "draped");
+        expect(selectedId()).toBe("yes");
+      });
+
+      it("keeps the stored selection while the model matches it", () => {
+        expect(selectedId()).toBe("no");
+      });
+
+      it("keeps the stored selection when no option matches the model", () => {
+        wmsItem.setTrait(CommonStrata.user, "styles", "other");
+        expect(selectedId()).toBe("no");
+      });
+
+      const setDraping = (
+        selected: string,
+        options: { id: string; value?: JsonObject }[]
+      ) =>
+        wmsItem.setTrait(CommonStrata.definition, "modelDimensions", [
+          createStratumInstance(EnumDimensionTraits, {
+            id: "draping",
+            selectedId: selected,
+            options: options.map((option) =>
+              createStratumInstance(DimensionOptionTraits, option)
+            )
+          })
+        ]);
+
+      it("keeps a stored selection with nested values when a sibling matches", () => {
+        setDraping("winter", [
+          { id: "normal", value: { styles: "flat" } },
+          {
+            id: "winter",
+            value: { styles: "flat", parameters: { season: "winter" } }
+          }
+        ]);
+        wmsItem.setTrait(CommonStrata.user, "parameters", { season: "winter" });
+        expect(selectedId()).toBe("winter");
+      });
+
+      it("keeps a stored selection that has no value when a sibling matches", () => {
+        setDraping("none", [
+          { id: "none" },
+          { id: "flat", value: { styles: "flat" } }
+        ]);
+        expect(selectedId()).toBe("none");
+      });
+
+      it("keeps a stored selection whose template refers to its own trait", () => {
+        wmsItem.setTrait(CommonStrata.definition, "layers", "base");
+        setDraping("extra", [
+          { id: "plain", value: { styles: "flat" } },
+          { id: "extra", value: { styles: "flat", layers: "{{layers}},extra" } }
+        ]);
+        wmsItem.setTrait(CommonStrata.user, "layers", "base,extra");
+        expect(selectedId()).toBe("extra");
+      });
     });
   });
 });

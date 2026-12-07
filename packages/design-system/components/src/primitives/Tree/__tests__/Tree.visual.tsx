@@ -4,7 +4,7 @@ import { render } from "vitest-browser-react";
 import { MapIcon, PlusIcon, StackFrontIcon } from "@terria/design-system-icons";
 import { Collection } from "react-aria-components/Collection";
 import { useTreeData } from "react-stately";
-import { hover, press, snap } from "../../../visual";
+import { animationsEnded, hover, press, snap } from "../../../visual";
 import { Button } from "../../Button";
 import { CheckboxPrimitive } from "../../Checkbox";
 import { Chip } from "../../Chip";
@@ -68,9 +68,9 @@ const rows = (
           </CheckboxPrimitive>
         )}
         {node.children ? (
-          <StackFrontIcon aria-hidden size={16} />
+          <StackFrontIcon aria-hidden />
         ) : (
-          <MapIcon aria-hidden size={16} />
+          <MapIcon aria-hidden />
         )}
         <Tree.ItemLabel>{node.name}</Tree.ItemLabel>
         {options.actions &&
@@ -115,8 +115,7 @@ const catalog = ({
 
 // Groups open and shut with the Web Animations API, which the stylesheet
 // cutting CSS animations doesn't reach
-const settled = (): Promise<unknown> =>
-  Promise.all(document.getAnimations().map((animation) => animation.finished));
+const settled = animationsEnded;
 
 describe.each(["primary", "secondary"] as const)("Tree %s", (variant) => {
   const tree = (options: Options = {}): React.ReactElement =>

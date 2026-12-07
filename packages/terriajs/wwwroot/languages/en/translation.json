@@ -40,7 +40,7 @@
       "content": "## Upload Data\n\nYou can upload your own data to the map to view it with other data sets. Upload a file or link to an existing online data set or data service. Supported data formats include CSV, GeoJSON, KML, GPX and CZML."
     },
     "menuBarMapSettingsButton": {
-      "content": "## Map Settings\n\nCustomise map settings such as base maps, 2D/3D Terrain, and map image quality for improved performance."
+      "content": "## Map Settings\n\nCustomise map settings such as basemaps, 2D/3D Terrain, and map image quality for improved performance."
     },
     "menuBarStoryButton": {
       "content": "## Stories\n\nStories allow you to add contextual information to a dataset to bring a narrative to life. Create your own data story using the Story Editor, and share it via the ‘Share’ panel once you’re done."
@@ -59,14 +59,19 @@
   },
   "location": {
     "errorGettingLocation": "Error getting location",
-    "browserCannotProvide": "Your browser cannot provide your location.",
+    "browserCannotProvideTitle": "Your browser doesn't support location",
+    "browserCannotProvide": "Try a different one.",
     "myLocation": "My Location",
     "location": "Location",
+    "originErrorTitle": "Location needs HTTPS",
     "originError": "Your browser can only provide your location when using HTTPS. You may be able to use {{secureUrl}} instead.",
     "centreMap": "Centre map at your current location",
-    "permissionDenied": "Permission denied to get your location. Please check your browser settings.",
-    "positionUnavailable": "Your location information is unavailable.",
-    "timeout": "Obtaining your location information took to long. Please try again later."
+    "permissionDeniedTitle": "Location is blocked",
+    "permissionDenied": "Allow location access for this site in your browser's settings, then try again.",
+    "positionUnavailableTitle": "Can't find your location",
+    "positionUnavailable": "Your device couldn't find your location. Check that location services are turned on.",
+    "timeoutTitle": "Location timed out",
+    "timeout": "Try again in a moment."
   },
   "splitterTool": {
     "errorTitle": "Failed to compare catalog item.",
@@ -92,7 +97,7 @@
     "zoomOut": "Zoom out"
   },
   "compass": {
-    "description": "Drag outer ring: rotate view.\nDrag inner gyroscope: free orbit.\nDouble-click: reset view.\nTIP: You can also free orbit by holding the CTRL key and dragging the map.",
+    "description": "Drag outer ring: rotate view.\nDrag inner gyroscope: free orbit.\nDouble-click: reset view.\nTIP: You can also free orbit by holding the CTRL key and dragging the map.\nTIP: Click the map and use the arrow keys or W A S D to move without changing the view direction.",
     "title": "Click and drag to rotate the camera",
     "guidanceBtnTitle": "Gyroscope Guidance",
     "guidanceBtnText": "View detailed instructions on how to use the compass",
@@ -104,6 +109,8 @@
       "innerCircleDescription1": "Click in the centre and slowly drag up, down, left or right to tilt and rotate the map at the same time.",
       "innerCircleDescription2": "Double click in here to reset view to its default state.",
       "ctrlDragDescription": "You can also tilt and rotate the map by holding the CTRL key and dragging the map.",
+      "keyboardTitle": "Keyboard",
+      "keyboardDescription": "Click the map, then use the arrow keys or W A S D to move without changing the direction you're viewing. Hold Shift to move further. Steps get bigger the higher you are.",
       "dismissText": "Close and don't show again"
     }
   },
@@ -197,7 +204,9 @@
     "zone": "ZONE",
     "e": "E",
     "n": "N",
-    "elev": "Elev"
+    "elev": "Elev",
+    "imageAlt": "Legend for {{name}}",
+    "openInNewTab": "Open legend in a separate tab"
   },
   "languagePanel": {
     "changeLanguage": "Change Language"
@@ -252,6 +261,7 @@
     "btnTitle": "Advanced toolbox"
   },
   "settingPanel": {
+    "displaySettings": "Display settings",
     "viewerModeLabels": {
       "CesiumTerrain": "3D Terrain",
       "CesiumEllipsoid": "3D Smooth",
@@ -268,24 +278,24 @@
     "btnTitle": "Change view",
     "btnText": "Map Settings",
     "mapView": "Map View",
-    "baseMap": "Base Map",
+    "baseMap": "Basemap",
     "imageOptimisation": "Image Optimisation",
     "nativeResolutionHeader": "Use native device resolution",
-    "mapQuality": "Map Quality:",
+    "mapQuality": "Map Quality",
     "qualityLabel": "Quality",
     "performanceLabel": "Performance",
-    "baseMapOpacity": "Base Map Opacity:",
+    "groundTransparency": "Ground Transparency",
     "lowPerformanceQualityNote": "Also disables shadows and reduces resolution to improve performance.",
     "baseMapStatus": {
-      "requiresViewerMode": "⚠️ The selected base map can only be viewed in {{viewerMode}}"
+      "requiresViewerMode": "⚠️ The selected basemap can only be viewed in {{viewerMode}}"
     },
     "viewerModeSwitched": {
       "title": "Viewer mode switched",
-      "message": "The '{{newBaseMap}}' base map cannot be viewed in {{currentMode}}. The Map View has been changed to {{newMode}}"
+      "message": "The '{{newBaseMap}}' basemap cannot be viewed in {{currentMode}}. The Map View has been changed to {{newMode}}"
     },
     "baseMapSwitched": {
-      "title": "Base map switched",
-      "message": "The '{{currentBaseMap}}' base map cannot be viewed in {{mapMode}}. The Base Map has been changed to '{{newBaseMap}}'"
+      "title": "Basemap switched",
+      "message": "The '{{currentBaseMap}}' basemap cannot be viewed in {{mapMode}}. The Basemap has been changed to '{{newBaseMap}}'"
     },
     "timeline": {
       "title": "Timeline",
@@ -294,9 +304,8 @@
       "alwaysShow": "Always show"
     },
     "terrain": {
-      "hideUnderground": "Terrain hides underground features",
-      "showUndergroundFeatures": "Press to start showing features that are underneath the terrain surface",
-      "hideUndergroundFeatures": "Press to start hiding features that are underneath the terrain surface",
+      "showUnderground": "Show underground features",
+      "showUndergroundHelp": "See features below the ground surface, like pipes or tunnels",
       "sideLabel": "Show Terrain on the",
       "left": "Left",
       "both": "Both",
@@ -476,13 +485,23 @@
   },
   "search": {
     "resultsLabel": "Search Results",
+    "resultsFound_one": "{{count}} result",
+    "resultsFound_other": "{{count}} results",
+    "providerResultsFound_one": "{{name}}: {{count}} result",
+    "providerResultsFound_other": "{{name}}: {{count}} results",
+    "pressEnterToSearch": "Press Enter to search {{name}}",
+    "noResultsFound": "No results",
     "done": "Done",
     "data": "Data",
     "searchInDataCatalog": "Search '{{locationSearchText}}' in the Data Catalogue",
     "search": "Search '{{searchText}}' in the Data Catalogue",
+    "searchIn": "Search '{{searchText}}' in {{name}}",
     "viewLess": "View less {{name}} results",
     "viewMore": "View more {{name}} results",
+    "groupCollapsed": "collapsed",
+    "groupExpanded": "expanded",
     "placeholder": "Search for locations",
+    "clear": "Clear search",
     "searchCatalogue": "Search the catalogue"
   },
   "mobile": {
@@ -552,6 +571,7 @@
     "colorScaleUpdateRange": "Update Range",
     "displayPercent": "Display as a percentage of regional total",
     "opacity": "Opacity: {{opacity}} %",
+    "opacityLabel": "Opacity",
     "zoomToTitle": "Zoom to extent",
     "zoomTo": "Ideal Zoom",
     "openFeatureTitle": "Zoom to data",
@@ -570,6 +590,8 @@
     "removeFromMapTitle": "Remove this data",
     "removeFromMap": "Remove",
     "label": "Datasets",
+    "datasetDetails": "Details for {{name}}",
+    "aboutData": "About data",
     "removeAll": "Remove All",
     "collapseAll": "Collapse All",
     "expandAll": "Expand All",
@@ -577,6 +599,7 @@
     "enableAll": "Enable All",
     "toggleVisibility": "Data show/hide",
     "showErrors": "Show problems loading this data",
+    "problemsLoading": "Problems loading {{name}}",
     "addItemErrorTitle": "Catalog item could not be added to workbench.",
     "addItemErrorMessage": "An error occurred while loading the catalog item.",
     "searchItem": "Search",
@@ -1173,8 +1196,8 @@
       "intervalSupportErrorTitle": "Intervals not supported",
       "intervalSupportErrorMessage": "Sorry, {{typeName}} ({{type}}) catalog items cannot currently be made time-varying by specifying the \"intervals\" property.",
       "resolvingAvailability": "Resolving availability at a location...",
-      "accessingBaseMapErrorTitle": "Error accessing base map",
-      "accessingBaseMapErrorMessage": "An error occurred while attempting to download tiles for base map:<p><center>{{name}} </center></p> Please select a different base map using the Map button in the top-right corner.",
+      "accessingBaseMapErrorTitle": "Error accessing basemap",
+      "accessingBaseMapErrorMessage": "An error occurred while attempting to download tiles for basemap:<p><center>{{name}} </center></p> Please select a different basemap using the Map button in the top-right corner.",
       "accessingCatalogItemErrorTitle": "Error accessing catalogue item",
       "accessingCatalogItemErrorMessage": "An error occurred while attempting to download tiles for catalogue item:<p><center>{{name}}</center></p> The catalogue item has been hidden from the map.  You may re-show it in the Now Viewing panel to try again.",
       "tileErrorTitle": "Tile Error",
@@ -2257,5 +2280,9 @@
     "buttonTitle": "See related maps",
     "panelHeading": "Related Maps",
     "panelText": "Clicking on a map below will open it in a separate window or tab."
+  },
+  "menuBar": {
+    "lightTheme": "Light",
+    "darkTheme": "Dark"
   }
 }

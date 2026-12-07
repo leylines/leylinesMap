@@ -8,7 +8,13 @@ import {
   WorldIcon,
   WorldMapIcon
 } from "@terria/design-system-icons";
-import { focusVisible, hover, snap, viewport } from "../../../visual";
+import {
+  animationsEnded,
+  focusVisible,
+  hover,
+  snap,
+  viewport
+} from "../../../visual";
 import { Description, FieldError, Label } from "../../Field";
 import { Header } from "../../Header";
 import { ListBox } from "../../ListBox";
@@ -20,9 +26,7 @@ import "./select.visual.css";
 // two frames drawn since, so nothing is caught on a layer of its own
 const settled = async (): Promise<void> => {
   await expect.poll(() => document.querySelector("[data-entering]")).toBeNull();
-  await Promise.all(
-    document.getAnimations().map((animation) => animation.finished)
-  );
+  await animationsEnded();
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => requestAnimationFrame(resolve));
 };
@@ -187,7 +191,7 @@ describe("Select", () => {
           <Select.Trigger>
             <Select.Value />
             <Select.Indicator>
-              <CaretUpDownIcon size={16} />
+              <CaretUpDownIcon />
             </Select.Indicator>
           </Select.Trigger>
           <Select.Popover>
@@ -312,7 +316,7 @@ describe("Select", () => {
               <ListBox.Section>
                 <Header>Maps</Header>
                 <ListBox.Item id="osm" textValue="OpenStreetMap">
-                  <MapIcon aria-hidden size={16} />
+                  <MapIcon aria-hidden />
                   <div className="select-visual-text">
                     <Label>OpenStreetMap</Label>
                     <Description>Streets and places</Description>
@@ -320,7 +324,7 @@ describe("Select", () => {
                   <ListBox.ItemIndicator />
                 </ListBox.Item>
                 <ListBox.Item id="terrain" textValue="Terrain">
-                  <WorldMapIcon aria-hidden size={16} />
+                  <WorldMapIcon aria-hidden />
                   <div className="select-visual-text">
                     <Label>Terrain</Label>
                     <Description>Elevation shaded relief</Description>
@@ -332,7 +336,7 @@ describe("Select", () => {
               <ListBox.Section>
                 <Header>Imagery</Header>
                 <ListBox.Item id="satellite" textValue="Satellite">
-                  <WorldIcon aria-hidden size={16} />
+                  <WorldIcon aria-hidden />
                   <div className="select-visual-text">
                     <Label>Satellite</Label>
                     <Description>Aerial imagery</Description>

@@ -4,7 +4,7 @@ import { Slider } from ".";
 import { figmaDesign } from "../../figma";
 
 const meta = {
-  title: "Example/Slider/Default",
+  title: "Slider/Default",
   component: Slider,
   parameters: figmaDesign("Slider"),
   args: { label: "Opacity", defaultValue: 30, showValue: true },
@@ -21,6 +21,20 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+// A 4px bar and a 16px dot, where the compact pill is too heavy
+export const Slim: Story = { args: { variant: "slim" } };
+
+export const SlimRange: Story = {
+  args: {
+    variant: "slim",
+    label: "Year",
+    defaultValue: [1999, 2015],
+    minValue: 1990,
+    maxValue: 2025,
+    thumbLabels: ["From", "To"]
+  }
+};
 
 // Each thumb named, so a screen reader tells the ends apart
 export const Range: Story = {

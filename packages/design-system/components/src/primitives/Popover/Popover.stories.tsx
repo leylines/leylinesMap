@@ -16,7 +16,6 @@ import {
 import { figmaDesign } from "../../figma";
 
 const meta = {
-  title: "Example/Popover",
   component: Popover,
   parameters: figmaDesign("Popover"),
   subcomponents: {
@@ -41,7 +40,7 @@ export const WithArrow: Story = {
   render: (args) => (
     <Popover {...args}>
       <Button isIconOnly aria-label="Map settings">
-        <AdjustmentsHorizontalIcon size={20} />
+        <AdjustmentsHorizontalIcon />
       </Button>
       <Popover.Content>
         <Popover.Dialog>
@@ -58,7 +57,7 @@ export const WithoutArrow: Story = {
   render: (args) => (
     <Popover {...args}>
       <Button isIconOnly aria-label="Map settings">
-        <AdjustmentsHorizontalIcon size={20} />
+        <AdjustmentsHorizontalIcon />
       </Button>
       <Popover.Content>
         <Popover.Dialog>
@@ -135,7 +134,7 @@ export const CustomTrigger: Story = {
   render: (args) => (
     <Popover {...args}>
       <Popover.Trigger aria-label="Layer info">
-        <InfoCircleIcon size={20} />
+        <InfoCircleIcon size="md" />
       </Popover.Trigger>
       <Popover.Content>
         <Popover.Dialog>
