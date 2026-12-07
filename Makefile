@@ -18,6 +18,9 @@ dev-config:
 	@if [ ! -L $(APP_DIR)/serverconfig.json ] && [ ! -f $(APP_DIR)/serverconfig.json.bak ]; then \
 		mv $(APP_DIR)/serverconfig.json $(APP_DIR)/serverconfig.json.bak; \
 	fi
+	@if [ ! -L $(APP_DIR)/pointStyles.json ] && [ ! -f $(APP_DIR)/pointStyles.json.bak ]; then \
+		mv $(APP_DIR)/pointStyles.json $(APP_DIR)/pointStyles.json.bak; \
+	fi
 	@rm -f $(APP_DIR)/serverconfig.json
 	@sed 's/"pgHost": "db"/"pgHost": "localhost"/g' $(CONFIG_DIR)/serverconfig.json > $(APP_DIR)/serverconfig.json
 	@for pair in \
@@ -42,8 +45,11 @@ clean-dev:
 		rm -f $(APP_DIR)/serverconfig.json; \
 		mv $(APP_DIR)/serverconfig.json.bak $(APP_DIR)/serverconfig.json; \
 	fi
+	@if [ -f $(APP_DIR)/pointStyles.json.bak ]; then \
+		rm -f $(APP_DIR)/pointStyles.json; \
+		mv $(APP_DIR)/pointStyles.json.bak $(APP_DIR)/pointStyles.json; \
+	fi
 	@for target in \
-		$(APP_DIR)/pointStyles.json \
 		$(APP_DIR)/wwwroot/config.json \
 		$(APP_DIR)/wwwroot/init/leylines.json \
 		$(APP_DIR)/wwwroot/init/leylines-stripped.json \
