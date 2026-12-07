@@ -1,0 +1,42 @@
+{
+  "version": 1.0,
+  "replaceLegacy": true,
+  "defaults": {
+    "symbol": "point",
+    "color": "000000",
+    "fillColor": "FFFFFF",
+    "pixelSize": 9,
+    "outlineWidth": 2,
+    "heightReference": "CLAMP_TO_GROUND",
+    "scaleByDistance": {
+      "near": 1500,
+      "nearValue": 1,
+      "far": 10000000,
+      "farValue": 0.2
+    }
+  },
+  "sources": {
+    "line.poi": {
+      "symbol": "star",
+      "color": "source",
+      "fillColor": "FFFFFF",
+      "pixelSize": 24,
+      "outlineWidth": 1,
+      "scale": 1
+    },
+    "grid.poi": {
+      "symbol": "star",
+      "color": "source",
+      "fillColor": "FFFFFF",
+      "pixelSize": 24,
+      "outlineWidth": 1,
+      "scale": 1
+    },
+    "leylines.*": {
+      "symbol": "icon",
+      "image": "/images/poi/{type|lower}.png",
+      "scale": 0.06
+    }
+  },
+  "rules": []
+}
