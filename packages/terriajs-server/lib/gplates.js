@@ -72,13 +72,18 @@ export function parseGplatesOptions(query, kind = "geojson") {
     options.color = query.color ?? (kind === "points" ? "E6E400" : "74B3A3");
     if (
       typeof options.color !== "string" ||
-      !/^[0-9a-f]{6}$/i.test(options.color)
+      !(
+        kind === "points"
+          ? /^#?[0-9a-f]{6}(?:[0-9a-f]{2})?$/i
+          : /^[0-9a-f]{6}$/i
+      ).test(options.color)
     ) {
       throw new GplatesError(
-        "color must be a six-digit RGB hex value (without #)",
+        "color must be a supported RGB/RGBA hex value",
         400
       );
     }
+    options.color = options.color.replace(/^#/, "");
   }
   if (kind === "points") {
     if (query.paths !== undefined && !["true", "false"].includes(query.paths)) {
@@ -117,7 +122,7 @@ async function loadPoi(pool) {
     await client.query("BEGIN READ ONLY");
     await client.query("SET LOCAL statement_timeout = '10000ms'");
     const { rows } = await client.query({
-      text: `SELECT id, name, description, x_coord, y_coord
+      text: `SELECT id, name, description, importance, x_coord, y_coord
         FROM leylines.poi ORDER BY id LIMIT $1`,
       values: [GPLATES.maxPoints + 1]
     });
@@ -307,7 +312,8 @@ export async function reconstructPoi(
           ...(featureCollection
             ? {
                 plateId: entry.properties?.pid,
-                validTime: entry.properties?.valid_time
+                validTime: entry.properties?.valid_time,
+                importance: row.importance
               }
             : {})
         }

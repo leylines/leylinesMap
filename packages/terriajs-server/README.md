@@ -72,6 +72,25 @@ To run the server in the foreground, you can do this:
 
 1. Run `pnpm test`
 
+### Configurable point styling
+
+CZML point/icon rules can be defined in `serverconfig.json` under `pointStyles`,
+or referenced with `"pointStylesFile": "styles/points.json"`. They are loaded
+and validated **once at startup**: subsequent styling changes require only a
+config edit, server restart and layer reload, not a rebuild or new Docker image.
+Without configuration, historical rendering is retained. Explicit API colors
+remain vector-point overrides, and the color/image segment on point-source aliases is optional.
+Icons preserve their precolored image pixels by default; use explicit `tintColor`
+only when intentional icon tinting is wanted. Filtered variants such as UNESCO
+categories can be selected with `rules.when` on their actual database fields.
+Use `symbol: "star"` on `line.poi`/`grid.poi` for generated white-filled SVG
+stars with source-colored outlines, configurable sizes and normal distance/
+importance scaling, without preparing a star image file for every color.
+
+See **[POINT_STYLING.md](POINT_STYLING.md)** for all fields, source names, rule
+priority, Docker paths and examples. `point-styles.example.json` is a conservative
+starter that only enlarges GPlates markers at distance (9 pixels, 70% far scale).
+
 ### Leylines arrow layers
 
 `GET /api/arrow/:schema/:table/:group/:width/:color` returns CZML arrow
@@ -115,6 +134,121 @@ Optional read-only live checks (from `packages/terriajs-server`):
 
 ```sh
 LEYLINES_API_TEST_CONFIG=/absolute/path/to/serverconfig.json pnpm exec jasmine spec/leylines-api.db.spec.js
+```
+
+### Spherical Delaunay/Voronoi comparison
+
+Two additional CZML mesh endpoints use **`d3-geo-voronoi` 2.1.0**, without
+changing the existing planar PostGIS endpoints:
+
+```text
+/api/delaunay-spherical/:schema/:table/:width/:color{/:group}
+/api/voronoi-spherical/:schema/:table/:width/:color{/:group}
+```
+
+For example, compare yellow PostGIS edges with cyan spherical edges:
+
+```text
+/api/delaunay/leylines/poi/50/255,215,0
+/api/delaunay-spherical/leylines/poi/50/0,255,255
+/api/voronoi/leylines/poi/50/255,215,0
+/api/voronoi-spherical/leylines/poi/50/0,255,255
+```
+
+Same parameter conventions as the legacy endpoints: `width` is a buffer
+distance in meters (corridor full width = twice this value); `color` accepts
+RGB or RGBA. Each edge produces a corridor and a three-pixel polyline, using
+the existing legacy overlay alpha of 64/255. Passing identical styles produces
+identical style settings on both implementations. These are **edge meshes**,
+not filled Voronoi polygons, and do not include additional POI markers.
+
+Use `"type": "czml"` for the new catalog items:
+
+```json
+{
+  "type": "czml",
+  "name": "Spherical Voronoi — Leylines POIs",
+  "url": "api/voronoi-spherical/leylines/poi/50/0,255,255"
+}
+```
+
+#### Point selection and geometry
+
+The DB supplies the same geometry vertices that the PostGIS implementation
+uses through `ST_Collect`: points are extracted with `ST_DumpPoints`, not from
+potentially different `x_coord`/`y_coord` columns. Only a supplied `group`
+causes a `WHERE "group" = ...` filter. Sources need `geom`, but no `id`, `gid`,
+or coordinate columns; a group column is needed only for grouped requests.
+Point, MultiPoint and vertices of other geometry types can be used, for example:
+
+```text
+/api/delaunay-spherical/history/path/50/0,255,255/atlantis
+```
+
+Input must have SRID **4326**. Altitudes are ignored: calculations use lon/lat
+on a **unit sphere**, not ellipsoidal WGS84 distances. Duplicate sites are
+merged, including equivalent ±180° longitudes and differently labeled longitudes
+at the poles. Invalid lon/lat vertices are omitted and counted. Sites are sorted
+before computation so identical selections do not depend on database row order.
+
+Delaunay uses the library's `geoDelaunay().edges`; Voronoi uses its circumcenters
+and dual mesh. The latter covers the **whole sphere**, even for regional data.
+For selections contained in a hemisphere, the library's Delaunay output excludes
+triangles spanning more than a hemisphere; its edge count need not match the
+full-sphere Voronoi mesh. Do not expect planar hull clipping or a rectangular
+extent on the new endpoints.
+
+Long edges are sampled along great-circle arcs at intervals of at most **2°**,
+including both endpoints. This preserves the intended path across the dateline
+and near the poles. Cesium still uses its normal WGS84/terrain rendering between
+the supplied samples; this is not an ellipsoidal Voronoi algorithm.
+
+Empty/one-site selections return an empty CZML document. Two-site Voronoi uses
+an analytic bisector great circle (also for antipodal sites); a non-antipodal
+two-site Delaunay selection returns its connecting arc. Great-circle-only sets
+with three or more sites, ambiguous antipodal edges, and numerically unstable
+diagrams return **422**, not invalid or silently truncated geometry. Some
+co-circular configurations can fall into this category. Zero-length or duplicate
+dual edges at repeated circumcenters are omitted and counted.
+
+#### Limits and diagnostics
+
+- At most **5,000 input vertices**, before deduplication. Use a smaller group or
+  filtered DB view for larger sources; no automatic sampling/truncation is done.
+- At most 20,000 edges and 200,000 sampled vertices per result.
+- A read-only DB transaction with a 10-second SQL timeout. The DB connection is
+  released before CPU work starts; no schema/extensions/data are changed.
+- CPU work runs in separate worker threads: at most **two computations per Node
+  process**, a 10-second computation deadline, and a configured 128 MiB V8 old
+  generation limit per worker. Busy/failed/timed-out workers return **503**.
+- Successful responses have the standard one-hour HTTP cache header; errors use
+  `no-store`. No external reconstruction service or extra container is used.
+
+The document packet includes `algorithm`, `surface`, `kind`, `source`, optional
+`group`, `inputPointCount`, `uniquePointCount`, `invalidPointCount`,
+`duplicatePointCount`, `edgeCount`, `vertexCount`, `omittedEdgeCount`, `readMs`,
+`computeMs` and `elapsedMs`. `computeMs` includes worker startup/message transfer;
+`elapsedMs` includes CZML construction, but neither includes browser rendering.
+Each edge yields **two** CZML packets, so packet count is `1 + 2*edgeCount`.
+
+One local comparison over the SSH tunnel with 352 `leylines.poi` sites:
+
+| Variant                   | Edges | HTTP time | Uncompressed CZML |
+| ------------------------- | ----- | --------- | ----------------- |
+| PostGIS Delaunay          | 1,044 | 183 ms    | 0.84 MB           |
+| Spherical Delaunay        | 1,050 | 237 ms    | 1.06 MB           |
+| PostGIS Voronoi (clipped) | 1,027 | 240 ms    | 0.84 MB           |
+| Spherical Voronoi         | 1,050 | 209 ms    | 0.98 MB           |
+
+These are individual measurements, not guarantees. Different edges/counts are
+expected: the old calculation is planar and clips Voronoi to a lon/lat rectangle;
+the new topology is spherical. Extra great-circle samples also affect file size.
+
+Focused tests, from `packages/terriajs-server`:
+
+```sh
+pnpm exec jasmine spec/spherical.spec.js
+LEYLINES_API_TEST_CONFIG=/absolute/path/to/serverconfig.json pnpm exec jasmine spec/spherical.db.spec.js
 ```
 
 ### GPlates reconstruction layers

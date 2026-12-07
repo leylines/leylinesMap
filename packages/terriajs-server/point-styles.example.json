@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replaceLegacy": false,
+  "defaults": {},
+  "sources": {
+    "gplates.points": {
+      "symbol": "point",
+      "pixelSize": 9,
+      "scaleByDistance": {
+        "near": 1500,
+        "nearValue": 1,
+        "far": 10000000,
+        "farValue": 0.7
+      },
+      "translucencyByDistance": null,
+      "distanceDisplayCondition": null,
+      "importanceScale": null
+    }
+  },
+  "rules": []
+}

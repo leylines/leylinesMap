@@ -2,11 +2,14 @@
 
 ## Scope
 
-Reviewed all **25 routes** registered in `lib/api.js`, their legacy handlers,
+Reviewed all **25 routes** registered in `lib/api.js` at the time, their legacy handlers,
 PostGIS helpers, CZML/KML generation, and the H3/GPlates integrations. This is
 not an audit of TerriaJS-Server's separate proxy/share/feedback services or of
 database write permissions. Existing catalog URLs and successful response
 formats are retained; this is not a REST API redesign.
+
+The two subsequently added `*-spherical` comparison routes are documented in
+the README and covered separately by `spec/spherical*.spec.js`.
 
 ## Corrected defects
 

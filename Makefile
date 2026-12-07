@@ -1,21 +1,27 @@
-.PHONY: dev dev-config prod-config clean-dev docker-build docker-up docker-prod
+.PHONY: dev dev-config check-point-styles prod-config clean-dev docker-build docker-up docker-prod
 
 APP_DIR := apps/terriamap
+SERVER_DIR := packages/terriajs-server
 CONFIG_DIR := ../leylines-config
 DATA_DIR := ../leylines-geodata
 
 dev: dev-config
 	pnpm dev
 
+check-point-styles:
+	@node "$(SERVER_DIR)/scripts/check-point-styles.mjs" "$(CONFIG_DIR)/serverconfig.json"
+
 dev-config:
 	@echo "Switching to the local Leylines development configuration..."
 	@test -f $(CONFIG_DIR)/serverconfig.json || (echo "Missing $(CONFIG_DIR)/serverconfig.json" && exit 1)
+	@node "$(SERVER_DIR)/scripts/check-point-styles.mjs" "$(CONFIG_DIR)/serverconfig.json"
 	@if [ ! -L $(APP_DIR)/serverconfig.json ] && [ ! -f $(APP_DIR)/serverconfig.json.bak ]; then \
 		mv $(APP_DIR)/serverconfig.json $(APP_DIR)/serverconfig.json.bak; \
 	fi
 	@rm -f $(APP_DIR)/serverconfig.json
 	@sed 's/"pgHost": "db"/"pgHost": "localhost"/g' $(CONFIG_DIR)/serverconfig.json > $(APP_DIR)/serverconfig.json
 	@for pair in \
+		"$(APP_DIR)/pointStyles.json:$(abspath $(CONFIG_DIR)/pointStyles.json)" \
 		"$(APP_DIR)/wwwroot/config.json:$(abspath $(CONFIG_DIR)/config.json)" \
 		"$(APP_DIR)/wwwroot/init/leylines.json:$(abspath $(CONFIG_DIR)/leylines.json)" \
 		"$(APP_DIR)/wwwroot/init/leylines-stripped.json:$(abspath $(CONFIG_DIR)/leylines-stripped.json)" \
@@ -28,6 +34,7 @@ dev-config:
 	done
 	@rm -rf $(APP_DIR)/wwwroot/leylines-geodata
 	@ln -s $(abspath $(DATA_DIR)) $(APP_DIR)/wwwroot/leylines-geodata
+	@node "$(SERVER_DIR)/scripts/check-point-styles.mjs" "$(APP_DIR)/serverconfig.json"
 
 clean-dev:
 	@echo "Restoring repository configuration files..."
@@ -36,6 +43,7 @@ clean-dev:
 		mv $(APP_DIR)/serverconfig.json.bak $(APP_DIR)/serverconfig.json; \
 	fi
 	@for target in \
+		$(APP_DIR)/pointStyles.json \
 		$(APP_DIR)/wwwroot/config.json \
 		$(APP_DIR)/wwwroot/init/leylines.json \
 		$(APP_DIR)/wwwroot/init/leylines-stripped.json \

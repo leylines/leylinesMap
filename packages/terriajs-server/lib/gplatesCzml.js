@@ -1,5 +1,6 @@
 import * as czml from "./createCzml.js";
 import { createFeatureInfo } from "./createHTML.js";
+import { applyPointStyles, pointColor } from "./pointStyles.js";
 import {
   GPLATES,
   GplatesError,
@@ -208,7 +209,8 @@ async function motionPaths(features, options, signal, fetcher) {
 export async function reconstructPointsCzml(
   pool,
   options,
-  fetcher = globalThis.fetch
+  fetcher = globalThis.fetch,
+  presentation
 ) {
   const start = performance.now();
   const signal = AbortSignal.timeout(GPLATES.totalTimeoutMs);
@@ -250,6 +252,17 @@ export async function reconstructPointsCzml(
     packet.position.cartographicDegrees[2] = 0;
     packet.point.heightReference = "CLAMP_TO_GROUND";
     packet.properties = czmlProperties(feature.properties);
+    if (presentation) {
+      applyPointStyles(
+        packet,
+        { ...row, id: feature.id },
+        {
+          ...presentation,
+          source: "gplates.points",
+          sourceColor: pointColor(options.color)
+        }
+      );
+    }
     const path = paths.get(feature.id);
     if (path) {
       czml.createPolyline(
@@ -362,7 +375,12 @@ export async function reconstructCoastlinesCzml(
 export async function createGplatesPoints(req, res, pool) {
   try {
     const options = parseGplatesOptions(req.query, "points");
-    const packets = await reconstructPointsCzml(pool, options);
+    const packets = await reconstructPointsCzml(
+      pool,
+      options,
+      globalThis.fetch,
+      req.pointStyling
+    );
     res.set("Cache-Control", "public, max-age=3600");
     return res.json(packets);
   } catch (error) {

@@ -8,10 +8,15 @@ import { createH3Grid } from "./h3Grid.js";
 import { createGplates } from "./gplates.js";
 import { createGplatesPoints, createGplatesCoastlines } from "./gplatesCzml.js";
 import {
+  createSphericalDelaunay,
+  createSphericalVoronoi
+} from "./sphericalTessellation.js";
+import {
   ApiError,
   sendApiError,
   validateLegacyParams
 } from "./apiValidation.js";
+import { isPointColor, loadPointStyles, pointColor } from "./pointStyles.js";
 
 const redirectToSurvey = (_req, res) => {
   res.redirect(
@@ -61,9 +66,20 @@ export default function initRoutes({
   pgHost,
   pgPort,
   pgDatabase,
-  pool: suppliedPool
+  pool: suppliedPool,
+  pointStyles,
+  pointStylesFile,
+  configDir
 }) {
   const router = express.Router();
+  // Load exactly once, before creating a pool/listening; invalid config fails startup.
+  const styles = loadPointStyles({ pointStyles, pointStylesFile, configDir });
+  const pointHandlers = new Set([
+    leylines.createPointLayer,
+    leylines.createGrid,
+    leylines.createLine,
+    createGplatesPoints
+  ]);
   // 1. Pool-Konfiguration mit Shorthand-Properties
   const pool =
     suppliedPool ??
@@ -87,6 +103,18 @@ export default function initRoutes({
     (method, cacheTime = 3600) =>
     async (req, res, next) => {
       try {
+        if (pointHandlers.has(method)) {
+          let apiColor;
+          if (req.query.color !== undefined) {
+            if (!isPointColor(req.query.color)) {
+              throw new ApiError("color must be a 6/8-digit hex color");
+            }
+            apiColor = pointColor(req.query.color);
+          } else if (isPointColor(req.params.image)) {
+            apiColor = pointColor(req.params.image);
+          }
+          req.pointStyling = { config: styles, apiColor };
+        }
         if (cacheTime > 0) {
           res.set("Cache-Control", `public, max-age=${cacheTime}`);
         } else {
@@ -114,22 +142,26 @@ export default function initRoutes({
     ["get", "/gplates/points", createGplatesPoints],
     ["get", "/gplates/coastlines", createGplatesCoastlines],
     ["get", "/h3/grid", createH3Grid],
-    ["get", "/sites/:schema/:table/:image", leylines.createPointLayer],
+    ["get", "/sites/:schema/:table{/:image}", leylines.createPointLayer],
     [
       "get",
       "/poi/:schema/:table/:filterField/:type",
       leylines.createPointLayer
     ],
     // http://localhost:3001/api/poi/leylines/view_poi/type/Pyramid
-    ["get", "/alesia/:schema/:table/:image", leylines.createPointLayer],
+    ["get", "/alesia/:schema/:table{/:image}", leylines.createPointLayer],
     // http://localhost:3001/api/alesia/alesia/sites/star_255-255-66
     [
       "get",
-      "/cartedeshautslieux/:schema/:table/:filterField/:type/:image",
+      "/cartedeshautslieux/:schema/:table/:filterField/:type{/:image}",
       leylines.createPointLayer
     ],
     // http://localhost:3001/api/cartedeshautslieux/cartedeshautslieux/sites/category/Must-see places/9C27B0
-    ["get", "/interfaithMary/:schema/:table/:image", leylines.createPointLayer],
+    [
+      "get",
+      "/interfaithMary/:schema/:table{/:image}",
+      leylines.createPointLayer
+    ],
     // http://localhost:3001/api/interfaithMary/interfaithmary/sites/button_yellow
     [
       "get",
@@ -143,13 +175,13 @@ export default function initRoutes({
       leylines.createPointLayer
     ],
     // http://localhost:3001/api/ramar/ramar/poi/object_type/UFO
-    ["get", "/sacredsites/:schema/:table/:image", leylines.createPointLayer],
+    ["get", "/sacredsites/:schema/:table{/:image}", leylines.createPointLayer],
     // http://localhost:3001/api/sacredSites/sacredsites/sites/button_cyan
-    ["get", "/starcities/:schema/:table/:image", leylines.createPointLayer],
+    ["get", "/starcities/:schema/:table{/:image}", leylines.createPointLayer],
     // http://localhost:3001/api/starCities/starcities/sites/group/positive/green_button
     [
       "get",
-      "/unesco/:schema/:table/:filterField/:type/:image",
+      "/unesco/:schema/:table/:filterField/:type{/:image}",
       leylines.createPointLayer
     ],
     // http://localhost:3001/api/unesco/unesco/sites/category/Natural/green_button
@@ -177,6 +209,16 @@ export default function initRoutes({
     ["get", "/areas/:schema/:table/:name", leylines.createArea],
     [
       "get",
+      "/delaunay-spherical/:schema/:table/:width/:color{/:group}",
+      createSphericalDelaunay
+    ],
+    [
+      "get",
+      "/voronoi-spherical/:schema/:table/:width/:color{/:group}",
+      createSphericalVoronoi
+    ],
+    [
+      "get",
       "/delaunay/:schema/:table/:width/:color{/:group}",
       leylines.createDelaunay
     ],
@@ -198,13 +240,19 @@ export default function initRoutes({
   routes.forEach(([verb, path, handler]) => {
     router[verb](
       path,
-      (_req, res, next) => {
+      (req, res, next) => {
         // Express json() eventually calls send(). This also covers errors caught
         // inside legacy handlers, and validation failures before the handler.
         const send = res.send;
         res.send = function (body) {
           if (this.statusCode >= 400) {
             this.set("Cache-Control", "no-store");
+          } else if (req.pointStyling?.config) {
+            this.set("Cache-Control", "no-cache");
+            this.set(
+              "X-Leylines-Point-Styles",
+              req.pointStyling.config.revision
+            );
           }
           return send.call(this, body);
         };

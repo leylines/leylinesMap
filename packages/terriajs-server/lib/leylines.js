@@ -53,7 +53,8 @@ export async function createPointLayer(req, res, pool) {
       table,
       filterField,
       type,
-      image
+      image,
+      req.pointStyling
     );
 
     return res.json([...header, ...packets]);
@@ -66,6 +67,9 @@ export async function createPointLayer(req, res, pool) {
 export async function createGrid(req, res, pool) {
   // 1. Import der Solids (sollte am besten oben im File einmalig stehen)
   const { category, type, pois } = req.params;
+  const presentation = req.pointStyling
+    ? { ...req.pointStyling, fields: req.params }
+    : undefined;
 
   // 2. Daten holen ohne teures Deep Copy
   const { solidData, points } = gridDefinition(req.params);
@@ -96,9 +100,13 @@ export async function createGrid(req, res, pool) {
     const colorBalance = [115, 205, 50, 255];
 
     if (type === "points") {
-      packets.push(...geometry.createPoints(yinPoints, colorYin));
-      packets.push(...geometry.createPoints(yangPoints, colorYang));
-      packets.push(...geometry.createPoints(balancedPoints, colorBalance));
+      packets.push(...geometry.createPoints(yinPoints, colorYin, presentation));
+      packets.push(
+        ...geometry.createPoints(yangPoints, colorYang, presentation)
+      );
+      packets.push(
+        ...geometry.createPoints(balancedPoints, colorBalance, presentation)
+      );
     } else {
       // Standard: Linien (Corridors)
       packets.push(
@@ -113,7 +121,9 @@ export async function createGrid(req, res, pool) {
   } else {
     // Standard-Logik für alle anderen Solids
     if (type === "points") {
-      packets.push(...geometry.createPoints(points, [0, 255, 255, 255]));
+      packets.push(
+        ...geometry.createPoints(points, [0, 255, 255, 255], presentation)
+      );
     } else {
       packets.push(
         ...geometry.createCorridor(
@@ -134,7 +144,8 @@ export async function createGrid(req, res, pool) {
         points,
         solidData.lines,
         solidData.distance,
-        solidData.color
+        solidData.color,
+        presentation
       );
       packets.push(...poiPackets);
     }
@@ -326,7 +337,13 @@ export async function createLine(req, res, pool) {
       linewidth,
       colorArray,
       type,
-      maintable
+      maintable,
+      req.pointStyling
+        ? {
+            ...req.pointStyling,
+            apiColor: req.pointStyling.apiColor ?? colorArray
+          }
+        : undefined
     );
     packets.push(...poiPackets);
 

@@ -57,7 +57,13 @@ export default function (options) {
       pgPass: options.settings.pgPass,
       pgHost: options.settings.pgHost,
       pgPort: options.settings.pgPort,
-      pgDatabase: options.settings.pgDatabase
+      pgDatabase: options.settings.pgDatabase,
+      pointStyles: options.settings.pointStyles,
+      pointStylesFile: options.settings.pointStylesFile,
+      configDir:
+        options.settings.pointStylesFile && options.configFile
+          ? path.dirname(fs.realpathSync(options.configFile))
+          : path.resolve(options.configDir || ".")
     })
   );
 

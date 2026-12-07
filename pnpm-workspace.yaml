@@ -136,6 +136,7 @@ catalogs:
   d3:
     d3-color: ^3.1.0
     d3-ease: ^3.0.1
+    d3-geo-voronoi: ^2.1.0
     d3-interpolate: ^3.0.1
     d3-scale-chromatic: ^3.1.0
     d3-selection: ^3.0.0

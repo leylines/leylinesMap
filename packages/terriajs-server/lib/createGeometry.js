@@ -3,7 +3,7 @@
 import * as html from "./createHTML.js";
 import * as czml from "./createCzml.js";
 
-export function createPoints(points, color) {
+export function createPoints(points, color, presentation) {
   const newPackets = [];
 
   // Falls color ein Array ist [R, G, B, A], nutzen wir die ersten drei
@@ -27,7 +27,11 @@ export function createPoints(points, color) {
       false,
       10,
       scale,
-      icon
+      icon,
+      [0, 0],
+      presentation
+        ? { ...presentation, source: "grid.points", sourceColor: color }
+        : undefined
     );
   }
 

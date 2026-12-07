@@ -67,7 +67,8 @@ export async function pgCreatePoint(
   table,
   filterField,
   type,
-  image
+  image,
+  presentation
 ) {
   const client = await pool.connect();
   let rows;
@@ -160,14 +161,34 @@ export async function pgCreatePoint(
       importance,
       finalScale,
       finalIcon,
-      pixelOffset
+      pixelOffset,
+      presentation
+        ? {
+            ...presentation,
+            source: `${schema}.${table}`,
+            fields: {
+              schema,
+              table,
+              type: row.type ?? type ?? "default",
+              icon: row.icon ?? activeIconName,
+              activeIconName
+            }
+          }
+        : undefined
     );
   }
 
   return newPackets;
 }
 
-export async function pgFindPOI(pool, points, lines, distance, color) {
+export async function pgFindPOI(
+  pool,
+  points,
+  lines,
+  distance,
+  color,
+  presentation
+) {
   const wktLines = lines
     .map((line) => {
       const p1 = points[line[0]];
@@ -217,7 +238,11 @@ export async function pgFindPOI(pool, points, lines, distance, color) {
         true,
         importance,
         0.3,
-        icon
+        icon,
+        [0, 0],
+        presentation
+          ? { ...presentation, source: "grid.poi", sourceColor: color }
+          : undefined
       );
     }
   } catch (error) {
@@ -236,7 +261,8 @@ export async function pgFindGisPOI(
   distance,
   color,
   type = "%",
-  maintable = '"leylines"."lines"'
+  maintable = '"leylines"."lines"',
+  presentation
 ) {
   const client = await pool.connect();
   const newPackets = [];
@@ -275,7 +301,16 @@ export async function pgFindGisPOI(
         true,
         row.importance,
         0.03,
-        icon
+        icon,
+        [0, 0],
+        presentation
+          ? {
+              ...presentation,
+              source: "line.poi",
+              sourceColor: color,
+              fields: { group }
+            }
+          : undefined
       );
     }
   } catch (error) {

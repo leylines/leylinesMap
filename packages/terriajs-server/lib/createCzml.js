@@ -1,6 +1,7 @@
 "use strict";
 
 import * as utils from "./utils.js";
+import { applyPointStyles } from "./pointStyles.js";
 
 export function createHeader() {
   return [{ id: "document", name: "simple", version: "1.0" }];
@@ -14,7 +15,8 @@ export function createPoint(
   importance,
   scale,
   iconUrl,
-  pixeloffset = [0, 0]
+  pixeloffset = [0, 0],
+  presentation
 ) {
   const longitude = Number(row.x_coord),
     latitude = Number(row.y_coord);
@@ -108,6 +110,9 @@ export function createPoint(
     ]
   };
 
+  if (presentation) {
+    applyPointStyles(packet, row, presentation);
+  }
   packetArray.push(packet);
 }
 

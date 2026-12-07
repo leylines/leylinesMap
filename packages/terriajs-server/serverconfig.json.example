@@ -2,6 +2,13 @@
   // Port to listen on. Overriden by the --port command line setting.
   "port": 3001,
 
+  // Optional Leylines marker styling, loaded and validated ONCE at startup.
+  // Paths are relative to this serverconfig file, not to the working directory.
+  // Copy point-styles.example.json to this location and restart the server.
+  // Alternatively put that JSON object directly under "pointStyles".
+  // Do not set both pointStyles and pointStylesFile.
+  // "pointStylesFile": "styles/points.json",
+
   // List of domains which the server is willing to proxy for. Subdomains are included automatically.
   "allowProxyFor": ["nicta.com.au", "gov.au", "csiro.au"],
 

@@ -8,6 +8,8 @@
     "resolveUnmatchedPathsWithIndexHtml": false
   },
 
+  "pointStylesFile": "pointStyles.json",
+
   "proxyAllDomains": false,
 
   "proxyPostSizeLimit": 102400,
